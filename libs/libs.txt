@@ -1,0 +1,3 @@
+voxy-0.2.20-beta.jar https://cdn.modrinth.com/data/fxxUqruK/versions/iIrM8ZKQ/voxy-0.2.20-beta.jar a0efa54716b0fcbf4075cc18f4dbfbdc3b0cf305
+sodium-fabric-0.9.3-alpha.1+mc26.3.jar https://cdn.modrinth.com/data/AANobbMI/versions/v4PSXean/sodium-fabric-0.9.3-alpha.1%2Bmc26.3.jar 5d88caf6f3e182cd39d0fb0d2e7200c5e613f287
+iris-fabric-1.11.7+mc26.3.jar https://cdn.modrinth.com/data/YL57xq9U/versions/vTN4NRGW/iris-fabric-1.11.7%2Bmc26.3.jar fa03640ba1e4ef2f7ae3619c6373a06e46d0ba2c

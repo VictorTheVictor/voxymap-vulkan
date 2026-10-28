@@ -1,0 +1,51 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+// Личная сборка (-Ppersonal) включает код и ресурсы под конкретный сервер; публичная их не содержит.
+def personal = project.hasProperty('personal')
+version = project.mod_version
+group = project.maven_group
+base { archivesName = project.archives_base_name }
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.terraformersmc.com/releases' }
+}
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    compileOnly "com.terraformersmc:modmenu:21.0.0"
+    compileOnly fileTree(dir: 'libs', include: '*.jar')
+}
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 25
+    it.options.encoding = 'UTF-8'
+}
+java { sourceCompatibility = JavaVersion.VERSION_25; targetCompatibility = JavaVersion.VERSION_25 }
+
+sourceSets.main.java {
+    if (!personal) exclude 'dev/aell/voxymapaddon/client/integration/vanillasquad/**', 'dev/aell/voxymapaddon/client/playermarkers/**'
+}
+processResources {
+    if (!personal) exclude 'assets/voxymap_personal/**', 'META-INF/voxymapaddon/extension.txt'
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand 'version': project.version }
+}
+// Voxy и Bobby — отдельные моды (у Voxy лицензия All Rights Reserved): в jar карты не вкладываются, только компиляция
+// против libs/ и запуск стенда с run/mods.
+jar {
+    if (personal) archiveClassifier = 'personal'
+    from('LICENSE') { rename { "LICENSE_${project.archives_base_name}" } }
+    from('NOTICE.md')
+}
+loom {
+    runs {
+        client {
+            programArgs '--width', (project.findProperty('vmWidth') ?: '1280').toString(), '--height', (project.findProperty('vmHeight') ?: '720').toString(), '--username', 'MapBot'
+            ['vmSelfTest': 'voxymap.selfTest', 'vmSource': 'bobbymap.source', 'vmCenter': 'voxymap.center', 'vmBpp': 'voxymap.bpp', 'vmUiTest': 'voxymap.uiTest',
+             'vmPhases': 'voxymap.phases', 'vmNearFix': 'voxymap.nearFix', 'vmFlickerBpp': 'voxymap.flickerBpp'].each { k, v ->
+                if (project.hasProperty(k)) property v, project.property(k).toString()
+            }
+        }
+    }
+}

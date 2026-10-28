@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "id": "voxymapaddon",
+  "version": "${version}",
+  "name": "VoxyMap Addon",
+  "icon": "assets/voxymapaddon/icon.png",
+  "description": "World map from the Bobby chunk cache: a 2D map and a 3D view rendered by Voxy.",
+  "authors": [
+    "Aell_",
+    "LTS_Server"
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.aell.voxymapaddon.client.VoxyMapClient"
+    ],
+    "modmenu": [
+      "dev.aell.voxymapaddon.client.compat.VoxyMapModMenu"
+    ]
+  },
+  "mixins": [
+    "voxymapaddon.client.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "voxy": ">=0.2.20-beta",
+    "bobby": "*",
+    "sodium": "*",
+    "iris": "*",
+    "xaeroworldmap": ">=1.45.0",
+    "spatial-gui": "*"
+  },
+  "custom": {
+    "modmenu": {
+      "links": {}
+    }
+  }
+}
