@@ -410,6 +410,12 @@ public final class FocusCompositor {
       }
 
       composites++;
+      // The blurred lens ring around the focus read as a smear on the map, so it is off unless asked for with
+      // -Dvoxymap.focusBlur=true. The cut-away itself (the Voxy mix pass) stays.
+      if (!Boolean.getBoolean("voxymap.focusBlur")) {
+         return;
+      }
+
       withState(() -> {
          dev.aell.voxymapaddon.client.compat.Gx.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, frameFbo);
          dev.aell.voxymapaddon.client.compat.Gx.glUseProgram(captureProgram);
