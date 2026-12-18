@@ -20,8 +20,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.gui.GuiPipeline;
+import dev.aell.voxymapaddon.client.compat.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.effect.MobEffect;
@@ -422,7 +422,7 @@ public final class MinimapRenderer {
       }
 
       g.pose().translate(-shiftX, -shiftY);
-      g.blit(RenderPipelines.GUI_TEXTURED, TEXTURE_ID, blitX, blitY, u, v, screenSize, screenSize, sourceSize, sourceSize, 528, 528, terrainTint);
+      g.blit(GuiPipeline.TEXTURED, TEXTURE_ID, blitX, blitY, u, v, screenSize, screenSize, sourceSize, sourceSize, 528, 528, terrainTint);
       g.pose().popMatrix();
    }
 
@@ -465,7 +465,7 @@ public final class MinimapRenderer {
    private static void ensureTexture(Minecraft minecraft) {
       if (texture == null) {
          texture = new DynamicTexture(() -> "VoxyMap minimap", 528, 528, false);
-         minecraft.getTextureManager().register(TEXTURE_ID, texture);
+         dev.aell.voxymapaddon.client.compat.DynamicTexture.register(TEXTURE_ID, texture);
       }
    }
 
@@ -1126,7 +1126,7 @@ public final class MinimapRenderer {
 
       for (int[] offset : OUTLINE_OFFSETS) {
          g.blit(
-            RenderPipelines.GUI_TEXTURED,
+            GuiPipeline.TEXTURED,
             face.icon(),
             x + offset[0],
             y + offset[1],
@@ -1143,7 +1143,7 @@ public final class MinimapRenderer {
       }
 
       g.blit(
-         RenderPipelines.GUI_TEXTURED,
+         GuiPipeline.TEXTURED,
          face.icon(),
          x,
          y,
@@ -1262,9 +1262,8 @@ public final class MinimapRenderer {
       smoothArrowShadowTex.upload();
       smoothArrowBodyId = Identifier.fromNamespaceAndPath("voxymapaddon", "player_arrow_body");
       smoothArrowShadowId = Identifier.fromNamespaceAndPath("voxymapaddon", "player_arrow_shadow");
-      var textures = Minecraft.getInstance().getTextureManager();
-      textures.register(smoothArrowBodyId, smoothArrowBodyTex);
-      textures.register(smoothArrowShadowId, smoothArrowShadowTex);
+      dev.aell.voxymapaddon.client.compat.DynamicTexture.register(smoothArrowBodyId, smoothArrowBodyTex);
+      dev.aell.voxymapaddon.client.compat.DynamicTexture.register(smoothArrowShadowId, smoothArrowShadowTex);
    }
 
    private static float arrowSignedDistance(
@@ -1338,8 +1337,8 @@ public final class MinimapRenderer {
       g.pose().scale(scale, scale);
 
       int shadow = scaleAlpha(outlineColor, 225);
-      g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, smoothArrowShadowId, -32, -32, 0.0F, 0.0F, 64, 64, 64, 64, shadow);
-      g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, smoothArrowBodyId, -32, -32, 0.0F, 0.0F, 64, 64, 64, 64, color);
+      g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, smoothArrowShadowId, -32, -32, 0.0F, 0.0F, 64, 64, 64, 64, shadow);
+      g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, smoothArrowBodyId, -32, -32, 0.0F, 0.0F, 64, 64, 64, 64, color);
 
       g.pose().popMatrix();
    }

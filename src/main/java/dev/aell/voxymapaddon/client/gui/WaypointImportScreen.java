@@ -120,7 +120,7 @@ public final class WaypointImportScreen extends Screen {
       for (WaypointImportScreen.Row row : this.rows) {
          int y = this.viewportTop + row.top() - this.scroll + 4;
          row.button().setY(y);
-         row.button().visible = y >= this.viewportTop && y + 20 <= this.viewportBottom;
+         row.button().setVisible(y >= this.viewportTop && y + 20 <= this.viewportBottom);
       }
    }
 
@@ -134,17 +134,25 @@ public final class WaypointImportScreen extends Screen {
       }
    }
 
-   public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickDelta) {
+   public void extractBackground(GuiGraphicsExtractor graphics) {
+      // 26.4: мышь и доля тика больше не передаются параметрами
+      int mouseX = graphics.mouseX();
+      int mouseY = graphics.mouseY();
+      float tickDelta = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
       if (UiStyles.current().vanilla()) {
          // ваниль: размытый внутримировой фон меню
-         super.extractBackground(graphics, mouseX, mouseY, tickDelta);
+         super.extractBackground(graphics);
          return;
       }
 
       graphics.fill(0, 0, this.width, this.height, Ui.DIM);
    }
 
-   public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickDelta) {
+   public void extractRenderState(GuiGraphicsExtractor graphics) {
+      // 26.4: мышь и доля тика больше не передаются параметрами
+      int mouseX = graphics.mouseX();
+      int mouseY = graphics.mouseY();
+      float tickDelta = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
       boolean vanilla = UiStyles.current().vanilla();
       if (vanilla) {
          // ваниль: список на внутримировом фоне между разделителями шапки и подвала
@@ -220,7 +228,7 @@ public final class WaypointImportScreen extends Screen {
          graphics.text(this.font, this.status, this.contentLeft, this.height - 36 + 4, vanilla ? 0xFF55FF55 : Ui.ACCENT);
       }
 
-      super.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+      super.extractRenderState(graphics);
    }
 
    public void onClose() {

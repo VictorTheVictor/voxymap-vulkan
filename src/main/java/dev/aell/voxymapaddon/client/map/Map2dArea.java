@@ -5,11 +5,9 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.QuartPos;
 import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -36,9 +34,7 @@ final class Map2dArea implements ColumnSource, BlockAndTintGetter {
    private final Map2dChunks.Chunk[] chunks;
    private final int minY;
    private final int maxY;
-   private final BiomeManager biomes;
    private final Long2ObjectOpenHashMap<Holder<Biome>> biomeCache = new Long2ObjectOpenHashMap<>();
-   private final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
    /**
     * Биом колонки и усреднённая окраска 3×3 — массивы на всю сетку (с запасом в колонку): одна проба биома на колонку
     * вместо девяти на пиксель. Высота пробы — та, на которой колонку спросили первой (верх рельефа): соседние колонки
@@ -67,7 +63,6 @@ final class Map2dArea implements ColumnSource, BlockAndTintGetter {
       this.chunks = chunks;
       this.minY = dim.minY();
       this.maxY = dim.maxY();
-      this.biomes = level.getBiomeManager().withDifferentSource(this::noiseBiome);
       this.gx0 = (cx0 << 4) - 1;
       this.gz0 = (cz0 << 4) - 1;
       this.gs = (span << 4) + 2;
@@ -90,7 +85,7 @@ final class Map2dArea implements ColumnSource, BlockAndTintGetter {
 
       Holder<Biome> holder = this.columnBiome[i];
       if (holder == null) {
-         holder = this.biomes.getBiome(this.probe.set(x, y, z));
+         holder = this.blockBiome(x, y, z);
          this.columnBiome[i] = holder;
       }
 
@@ -103,19 +98,21 @@ final class Map2dArea implements ColumnSource, BlockAndTintGetter {
       return dx >= 0 && dx < this.span && dz >= 0 && dz < this.span ? this.chunks[dz * this.span + dx] : null;
    }
 
-   private Holder<Biome> noiseBiome(int qx, int qy, int qz) {
-      Map2dChunks.Chunk c = this.chunk(QuartPos.toBlock(qx), QuartPos.toBlock(qz));
+   private Holder<Biome> blockBiome(int x, int y, int z) {
+      Map2dChunks.Chunk c = this.chunk(x, z);
       if (c == null) {
          // за краем данных — ближайший чанк сетки, чтобы окраска не обрывалась на границе
-         int bx = Math.max(this.cx0 << 4, Math.min((this.cx0 + this.span << 4) - 1, QuartPos.toBlock(qx)));
-         int bz = Math.max(this.cz0 << 4, Math.min((this.cz0 + this.span << 4) - 1, QuartPos.toBlock(qz)));
+         int bx = Math.max(this.cx0 << 4, Math.min((this.cx0 + this.span << 4) - 1, x));
+         int bz = Math.max(this.cz0 << 4, Math.min((this.cz0 + this.span << 4) - 1, z));
          c = this.chunk(bx, bz);
          if (c == null) {
-            return this.level.getUncachedNoiseBiome(qx, qy, qz);
+            return this.level.getUncachedBiome(x, y, z);
          }
+
+         return c.biome(bx, y, bz);
       }
 
-      return c.noiseBiome(qx, qy, qz);
+      return c.biome(x, y, z);
    }
 
    private Holder<Biome> biome(int x, int y, int z) {
@@ -126,7 +123,7 @@ final class Map2dArea implements ColumnSource, BlockAndTintGetter {
             this.biomeCache.clear();
          }
 
-         holder = this.biomes.getBiome(this.probe.set(x, y, z));
+         holder = this.blockBiome(x, y, z);
          this.biomeCache.put(key, holder);
       }
 

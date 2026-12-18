@@ -4,7 +4,7 @@ import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerSkin;
 
@@ -31,7 +31,7 @@ public final class PlayerHeadIcon {
    }
 
    public static void draw(GuiGraphicsExtractor g, Identifier skin, int x, int y, int size, int argbTint) {
-      g.blit(RenderPipelines.GUI_TEXTURED, skin, x, y, 8.0F, 8.0F, size, size, 8, 8, 64, 64, argbTint);
-      g.blit(RenderPipelines.GUI_TEXTURED, skin, x, y, 40.0F, 8.0F, size, size, 8, 8, 64, 64, argbTint);
+      g.blit(GuiPipeline.TEXTURED, skin, x, y, 8.0F, 8.0F, size, size, 8, 8, 64, 64, argbTint);
+      g.blit(GuiPipeline.TEXTURED, skin, x, y, 40.0F, 8.0F, size, size, 8, 8, 64, 64, argbTint);
    }
 }

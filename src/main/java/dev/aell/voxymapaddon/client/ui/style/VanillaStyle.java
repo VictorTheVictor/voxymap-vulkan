@@ -4,7 +4,7 @@ import dev.aell.voxymapaddon.client.ui.Ui;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -12,6 +12,9 @@ import net.minecraft.client.gui.screens.inventory.tooltip.TooltipRenderUtil;
 
 /** Ванильный дизайн: спрайты виджетов Minecraft, тёмные плоские панели, белый текст с тенью. */
 final class VanillaStyle implements UiStyle {
+   // В 26.4 эти константы у Screen стали приватными.
+   private static final net.minecraft.resources.Identifier INWORLD_HEADER_SEPARATOR = net.minecraft.resources.Identifier.withDefaultNamespace("textures/gui/inworld_header_separator.png");
+   private static final net.minecraft.resources.Identifier INWORLD_FOOTER_SEPARATOR = net.minecraft.resources.Identifier.withDefaultNamespace("textures/gui/inworld_footer_separator.png");
    private static final Identifier BUTTON = Identifier.withDefaultNamespace("widget/button");
    private static final Identifier BUTTON_HOVER = Identifier.withDefaultNamespace("widget/button_highlighted");
    private static final Identifier BUTTON_OFF = Identifier.withDefaultNamespace("widget/button_disabled");
@@ -35,7 +38,7 @@ final class VanillaStyle implements UiStyle {
 
    private static void sprite(GuiGraphicsExtractor g, Identifier id, int x, int y, int w, int h, float alpha) {
       if (w > 0 && h > 0) {
-         g.blitSprite(RenderPipelines.GUI_TEXTURED, id, x, y, w, h, Ui.withAlpha(0xFFFFFFFF, alpha));
+         g.blitSprite(GuiPipeline.TEXTURED, id, x, y, w, h, Ui.withAlpha(0xFFFFFFFF, alpha));
       }
    }
 
@@ -256,7 +259,7 @@ final class VanillaStyle implements UiStyle {
 
    private static void tile(GuiGraphicsExtractor g, Identifier id, int x, int y, int w, int h) {
       if (w > 0 && h > 0) {
-         g.blit(RenderPipelines.GUI_TEXTURED, id, x, y, 0.0F, 0.0F, w, h, 32, 2);
+         g.blit(GuiPipeline.TEXTURED, id, x, y, 0.0F, 0.0F, w, h, 32, 2);
       }
    }
 
@@ -271,12 +274,12 @@ final class VanillaStyle implements UiStyle {
 
    @Override
    public void headerSeparator(GuiGraphicsExtractor g, int x, int y, int w, float alpha) {
-      tile(g, Screen.INWORLD_HEADER_SEPARATOR, x, y, w, 2);
+      tile(g, INWORLD_HEADER_SEPARATOR, x, y, w, 2);
    }
 
    @Override
    public void footerSeparator(GuiGraphicsExtractor g, int x, int y, int w, float alpha) {
-      tile(g, Screen.INWORLD_FOOTER_SEPARATOR, x, y, w, 2);
+      tile(g, INWORLD_FOOTER_SEPARATOR, x, y, w, 2);
    }
 
    @Override

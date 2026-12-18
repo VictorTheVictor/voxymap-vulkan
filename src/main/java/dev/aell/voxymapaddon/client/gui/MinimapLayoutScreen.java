@@ -52,17 +52,25 @@ public final class MinimapLayoutScreen extends Screen {
          );
    }
 
-   public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickDelta) {
+   public void extractBackground(GuiGraphicsExtractor graphics) {
+      // 26.4: мышь и доля тика больше не передаются параметрами
+      int mouseX = graphics.mouseX();
+      int mouseY = graphics.mouseY();
+      float tickDelta = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
       if (UiStyles.current().vanilla()) {
          // ваниль: размытый внутримировой фон меню
-         super.extractBackground(graphics, mouseX, mouseY, tickDelta);
+         super.extractBackground(graphics);
          return;
       }
 
       graphics.fill(0, 0, this.width, this.height, Ui.DIM);
    }
 
-   public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickDelta) {
+   public void extractRenderState(GuiGraphicsExtractor graphics) {
+      // 26.4: мышь и доля тика больше не передаются параметрами
+      int mouseX = graphics.mouseX();
+      int mouseY = graphics.mouseY();
+      float tickDelta = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
       boolean vanilla = UiStyles.current().vanilla();
       MinimapPlacement.Placement placement = this.placement();
       int size = this.mapSize();
@@ -84,7 +92,7 @@ public final class MinimapLayoutScreen extends Screen {
       graphics.centeredText(this.font, this.title, this.width / 2, this.height / 2 - 26, vanilla ? 0xFFFFFFFF : Ui.TEXT);
       graphics.centeredText(this.font, Component.translatable("screen.voxymapaddon.layout.hint"), this.width / 2, this.height / 2 - 12, vanilla ? 0xFFA0A0A0 : Ui.TEXT_2);
       graphics.centeredText(this.font, Component.translatable("screen.voxymapaddon.layout.snap"), this.width / 2, this.height / 2 - 1, vanilla ? 0xFFA0A0A0 : Ui.TEXT_2);
-      super.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+      super.extractRenderState(graphics);
    }
 
    /** Пунктир в один пиксель GUI: штрих 4, пробел 4. */

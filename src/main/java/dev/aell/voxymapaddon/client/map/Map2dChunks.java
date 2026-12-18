@@ -39,8 +39,8 @@ final class Map2dChunks {
       /** Первая свободная высота над верхним непустым блоком столбца; ниже мира — minY - 1. */
       int surface(int x, int z);
 
-      /** Биом по координатам четвертей (как BiomeManager.NoiseBiomeSource), мировые. */
-      Holder<Biome> noiseBiome(int qx, int qy, int qz);
+      /** Биом блока, мировые координаты (26.4: чанки хранят биом по блокам). */
+      Holder<Biome> biome(int x, int y, int z);
 
       /** Сколько байт держит в памяти (для кэша разобранных регионов). */
       int bytes();
@@ -55,6 +55,8 @@ final class Map2dChunks {
       Holder<Biome>[] biomes;
       long[] biomeData;
       int biomeBits;
+      /** 26.4 (Bobby 5.2.18+): 16×16×16 биомов на секцию; старые кэши — 4×4×4. */
+      boolean biomePerBlock;
       boolean empty = true;
 
       BlockState block(int x, int y, int z) {
@@ -71,7 +73,8 @@ final class Map2dChunks {
          return v < p.length ? p[v] : AIR;
       }
 
-      Holder<Biome> biome(int qx, int qy, int qz) {
+      /** x, y, z — локальные 0..15. */
+      Holder<Biome> biome(int x, int y, int z) {
          Holder<Biome>[] b = this.biomes;
          if (b == null || b.length == 0) {
             return null;
@@ -81,7 +84,8 @@ final class Map2dChunks {
             return b[0];
          }
 
-         int v = unpack(this.biomeData, this.biomeBits, qy << 4 | qz << 2 | qx);
+         int idx = this.biomePerBlock ? y << 8 | z << 4 | x : (y >> 2) << 4 | (z >> 2) << 2 | x >> 2;
+         int v = unpack(this.biomeData, this.biomeBits, idx);
          return v < b.length ? b[v] : b[0];
       }
    }
@@ -156,8 +160,8 @@ final class Map2dChunks {
       }
 
       @Override
-      public Holder<Biome> noiseBiome(int qx, int qy, int qz) {
-         int i = (qy >> 2) - this.minSy;
+      public Holder<Biome> biome(int x, int y, int z) {
+         int i = (y >> 4) - this.minSy;
          if (i < 0) {
             i = 0;
          } else if (i >= this.sections.length) {
@@ -165,7 +169,7 @@ final class Map2dChunks {
          }
 
          Section s = i >= 0 && i < this.sections.length ? this.sections[i] : null;
-         Holder<Biome> b = s == null ? null : s.biome(qx & 3, qy & 3, qz & 3);
+         Holder<Biome> b = s == null ? null : s.biome(x & 15, y & 15, z & 15);
          return b != null ? b : this.fallback;
       }
 
@@ -236,6 +240,8 @@ final class Map2dChunks {
          if (s.biomes.length > 1) {
             s.biomeData = bio.getLongArray("data").orElse(null);
             s.biomeBits = ceilLog2(s.biomes.length);
+            // сколько записей уместилось в data: 4096 — по блокам (26.4), 64 — по четвертям (до 26.4)
+            s.biomePerBlock = s.biomeData != null && (long)s.biomeData.length * (64 / s.biomeBits) >= 4096;
             bytes += s.biomeData == null ? 0 : s.biomeData.length * 8;
          }
 
@@ -347,8 +353,8 @@ final class Map2dChunks {
       }
 
       @Override
-      public Holder<Biome> noiseBiome(int qx, int qy, int qz) {
-         return this.chunk.getNoiseBiome(qx, qy, qz);
+      public Holder<Biome> biome(int x, int y, int z) {
+         return this.chunk.getBiome(x, y, z);
       }
 
       @Override

@@ -341,7 +341,7 @@ public final class WaypointForm {
          int x0 = swatch.getX();
          int y0 = swatch.getY();
          boolean selected = swatchColor == this.color;
-         boolean focused = swatch.isHoveredOrFocused();
+         boolean focused = (swatch.isHovered() || swatch.isFocused());
          if (UiStyles.current().vanilla()) {
             // ваниль: плитка-кнопка, цветной квадрат, у выбранной белая рамка
             UiStyles.current().labelButton(graphics, font, x0, y0, 16, 16, "", focused ? 1.0F : 0.0F, true, 1.0F);

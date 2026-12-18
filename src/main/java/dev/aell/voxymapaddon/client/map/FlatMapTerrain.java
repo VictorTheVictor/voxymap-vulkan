@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.ToLongFunction;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import dev.aell.voxymapaddon.client.compat.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -126,7 +126,7 @@ public final class FlatMapTerrain {
       if (region == null) {
          Identifier id = Identifier.fromNamespaceAndPath("voxymapaddon", "flat_map/" + regionX + "_" + regionZ);
          DynamicTexture texture = new DynamicTexture(() -> "VoxyMap flat map " + regionX + "," + regionZ, 128, 128, true);
-         minecraft.getTextureManager().register(id, texture);
+         dev.aell.voxymapaddon.client.compat.DynamicTexture.register(id, texture);
          region = new FlatMapTerrain.Region(id, texture);
          REGIONS.put(key, region);
       }
@@ -151,7 +151,7 @@ public final class FlatMapTerrain {
 
          for (long key : victims) {
             FlatMapTerrain.Region region = REGIONS.remove(key);
-            minecraft.getTextureManager().release(region.id);
+            dev.aell.voxymapaddon.client.compat.DynamicTexture.release(region.id);
          }
 
          SCANNED_AT.keySet()
@@ -179,7 +179,7 @@ public final class FlatMapTerrain {
 
    public static void clear(Minecraft minecraft) {
       for (FlatMapTerrain.Region region : REGIONS.values()) {
-         minecraft.getTextureManager().release(region.id);
+         dev.aell.voxymapaddon.client.compat.DynamicTexture.release(region.id);
       }
 
       REGIONS.clear();

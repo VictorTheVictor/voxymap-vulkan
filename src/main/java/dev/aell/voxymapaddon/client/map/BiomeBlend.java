@@ -5,11 +5,9 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.QuartPos;
 import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -31,9 +29,7 @@ final class BiomeBlend implements BlockAndTintGetter {
    private ChunkAccess[] around;
    private int centerX;
    private int centerZ;
-   private BiomeManager biomes;
    private final Long2ObjectOpenHashMap<Holder<Biome>> biomeCache = new Long2ObjectOpenHashMap<>();
-   private final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
 
    void bind(ClientLevel level) {
       this.bind(level, null, 0, 0);
@@ -45,7 +41,6 @@ final class BiomeBlend implements BlockAndTintGetter {
       this.around = around;
       this.centerX = centerX;
       this.centerZ = centerZ;
-      this.biomes = around == null ? level.getBiomeManager() : level.getBiomeManager().withDifferentSource(this::noiseBiome);
       this.biomeCache.clear();
    }
 
@@ -59,10 +54,15 @@ final class BiomeBlend implements BlockAndTintGetter {
       return dx >= 0 && dx < 3 && dz >= 0 && dz < 3 ? this.around[dz * 3 + dx] : null;
    }
 
-   private Holder<Biome> noiseBiome(int qx, int qy, int qz) {
-      ChunkAccess chunk = this.chunkAt(QuartPos.toBlock(qx), QuartPos.toBlock(qz));
+   // 26.4: чанки хранят биом уже по блокам (размытие границ делает сервер), BiomeManager на клиенте больше нет.
+   private Holder<Biome> blockBiome(int x, int y, int z) {
+      if (this.around == null) {
+         return this.level.getBiome(x, y, z);
+      }
+
+      ChunkAccess chunk = this.chunkAt(x, z);
       // как в игре: нет чанка — биом «без данных» самого мира
-      return chunk != null ? chunk.getNoiseBiome(qx, qy, qz) : this.level.getUncachedNoiseBiome(qx, qy, qz);
+      return chunk != null ? chunk.getBiome(x, y, z) : this.level.getUncachedBiome(x, y, z);
    }
 
    private Holder<Biome> biome(int x, int y, int z) {
@@ -73,7 +73,7 @@ final class BiomeBlend implements BlockAndTintGetter {
             this.biomeCache.clear();
          }
 
-         holder = this.biomes.getBiome(this.probe.set(x, y, z));
+         holder = this.blockBiome(x, y, z);
          this.biomeCache.put(key, holder);
       }
 

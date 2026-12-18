@@ -31,7 +31,7 @@ public final class MapLayers {
    }
 
    /** Крышка среза в мире (вызывается из сбора геометрии кадра). */
-   public static void renderCap(net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext context) {
+   public static void renderCap(net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext context) {
       if (!active()) {
          return;
       }

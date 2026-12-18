@@ -5,8 +5,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -91,12 +89,7 @@ public final class PlayerHeadPalette {
          return 0;
       }
 
-      AbstractTexture tex = mc.getTextureManager().getTexture(skin);
-      if (!(tex instanceof DynamicTexture dyn)) {
-         return 0;
-      }
-
-      NativeImage img = dyn.getPixels();
+      NativeImage img = skinPixels(skin);
       if (img == null || img.getWidth() < 64 || img.getHeight() < 64) {
          return 0;
       }
@@ -162,12 +155,7 @@ public final class PlayerHeadPalette {
          return 0;
       }
 
-      AbstractTexture tex = mc.getTextureManager().getTexture(skin);
-      if (!(tex instanceof DynamicTexture dyn)) {
-         return 0;
-      }
-
-      NativeImage img = dyn.getPixels();
+      NativeImage img = skinPixels(skin);
       if (img == null || img.getWidth() < 16 || img.getHeight() < 16) {
          return 0;
       }
@@ -306,5 +294,13 @@ public final class PlayerHeadPalette {
          }
       }
       return 0xFF000000 | (r << 16) | (g << 8) | bl;
+   }
+
+   /**
+    * 26.4: скины живут только на GPU (TextureHandle), копии пикселей в памяти больше нет, поэтому цвет
+    * из скина не читается и палитра берёт запасной цвет, как раньше для нестандартных текстур.
+    */
+   private static NativeImage skinPixels(Identifier skin) {
+      return null;
    }
 }

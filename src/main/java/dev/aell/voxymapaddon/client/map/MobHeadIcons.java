@@ -19,7 +19,7 @@ import net.minecraft.client.model.Model;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import dev.aell.voxymapaddon.client.compat.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.world.entity.LivingEntity;
@@ -188,7 +188,7 @@ public final class MobHeadIcons {
       }
 
       Identifier id = Identifier.fromNamespaceAndPath("voxymapaddon", "mob_icon/" + nextIconId++);
-      minecraft.getTextureManager().register(id, new DynamicTexture(() -> "VoxyMap mob icon", image));
+      dev.aell.voxymapaddon.client.compat.DynamicTexture.register(id, new DynamicTexture(() -> "VoxyMap mob icon", image));
       return new MobHeadIcons.Face(id, icon.width(), icon.height());
    }
 
@@ -196,7 +196,7 @@ public final class MobHeadIcons {
       for (Iterator<MobHeadIcons.Entry> iterator = ENTRIES.values().iterator(); iterator.hasNext(); iterator.remove()) {
          MobHeadIcons.Entry entry = iterator.next();
          if (entry.face != null) {
-            minecraft.getTextureManager().release(entry.face.icon());
+            dev.aell.voxymapaddon.client.compat.DynamicTexture.release(entry.face.icon());
          }
       }
    }

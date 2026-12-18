@@ -4,7 +4,6 @@ import dev.aell.voxymapaddon.client.map.MapScreenshot;
 import dev.aell.voxymapaddon.client.map.MinimapRenderer;
 import dev.aell.voxymapaddon.client.map.VoxyMapCameraController;
 import dev.aell.voxymapaddon.client.map.WaypointLabels;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.spongepowered.asm.mixin.Mixin;
@@ -66,7 +65,7 @@ public abstract class HudMixin {
       remap = false,
       require = 0
    )
-   private void voxymapaddon$hideHudForMarkerScreenshot(GuiGraphicsExtractor g, DeltaTracker deltaTracker, CallbackInfo ci) {
+   private void voxymapaddon$hideHudForMarkerScreenshot(GuiGraphicsExtractor g, CallbackInfo ci) {
       if (MapScreenshot.markersOnlyFrame()) {
          ci.cancel();
       }
@@ -78,7 +77,7 @@ public abstract class HudMixin {
       remap = false,
       require = 0
    )
-   private void voxymapaddon$extractWaypointLabels(GuiGraphicsExtractor g, DeltaTracker deltaTracker, CallbackInfo ci) {
+   private void voxymapaddon$extractWaypointLabels(GuiGraphicsExtractor g, CallbackInfo ci) {
       WaypointLabels.extract(g, Minecraft.getInstance());
    }
 
@@ -88,7 +87,7 @@ public abstract class HudMixin {
       remap = false,
       require = 0
    )
-   private void voxymapaddon$extractRoute(GuiGraphicsExtractor g, DeltaTracker deltaTracker, CallbackInfo ci) {
+   private void voxymapaddon$extractRoute(GuiGraphicsExtractor g, CallbackInfo ci) {
       // карточка маршрута: в F1 её прячет сам RouteHud, на кадре со снимком карты — здесь
       if (!MapScreenshot.markersOnlyFrame()) {
          dev.aell.voxymapaddon.client.nav.RouteHud.extract(g, Minecraft.getInstance());
@@ -101,7 +100,7 @@ public abstract class HudMixin {
       remap = false,
       require = 0
    )
-   private void voxymapaddon$extractMinimap(GuiGraphicsExtractor g, DeltaTracker deltaTracker, CallbackInfo ci) {
+   private void voxymapaddon$extractMinimap(GuiGraphicsExtractor g, CallbackInfo ci) {
       MinimapRenderer.extract(g, Minecraft.getInstance());
    }
 }

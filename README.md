@@ -4,15 +4,20 @@ World map from the Bobby chunk cache: a 2D map and a 3D view rendered by Voxy.
 
 [CurseForge](https://www.curseforge.com/minecraft/mc-mods/voxymap-addon-for-bobby) · [Discord](https://discord.gg/jTU2yawThv)
 
-This branch (`main`) is the source of **1.0.2** for **Minecraft 26.3** (Fabric).
-Branches: `main` (26.3). Release notes: [CHANGELOG.md](CHANGELOG.md).
+This branch (`claude/mc26.4-vulkan`) ports **1.0.2** to **Minecraft 26.4.1** (Fabric), for use with the
+[voxy-vulkan](https://github.com/VictorTheVictor/voxy-vulkan) fork of Voxy (branch `claude/mc26.4-vulkan`).
+Branches: `main` (26.3), `claude/mc26.4-vulkan` (26.4.1). Release notes: [CHANGELOG.md](CHANGELOG.md).
+
+On the Vulkan backend the 2D map, minimap and 3D map work; the ore mask, the Nether roof cut in Voxy
+shaders, the focus edge and the 3D window map use raw OpenGL and stay off (they work on the OpenGL backend).
 
 ## Building
 
 You need JDK 25+ (Gradle comes with the wrapper).
 
 ```sh
-./libs/fetch-libs.sh   # voxy, sodium, iris from Modrinth, SHA-1 checked
+./libs/fetch-libs.sh   # sodium, iris from Modrinth, SHA-1 checked
+# Voxy for 26.4 is not on Modrinth: build the voxy-vulkan fork and copy its jar into libs/
 ./gradlew build        # the jar lands in build/libs/
 ```
 

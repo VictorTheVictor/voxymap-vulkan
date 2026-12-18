@@ -47,10 +47,14 @@ public final class PromptScreen extends Screen {
    }
 
    @Override
-   public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+   public void extractBackground(GuiGraphicsExtractor g) {
+      // 26.4: мышь и доля тика больше не передаются параметрами
+      int mouseX = g.mouseX();
+      int mouseY = g.mouseY();
+      float delta = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
       if (UiStyles.current().vanilla()) {
          // ваниль: размытый внутримировой фон меню
-         super.extractBackground(g, mouseX, mouseY, delta);
+         super.extractBackground(g);
          return;
       }
 
@@ -58,7 +62,11 @@ public final class PromptScreen extends Screen {
    }
 
    @Override
-   public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+   public void extractRenderState(GuiGraphicsExtractor g) {
+      // 26.4: мышь и доля тика больше не передаются параметрами
+      int mouseX = g.mouseX();
+      int mouseY = g.mouseY();
+      float delta = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
       this.fx.frame();
       UiStyle style = UiStyles.current();
       if (style.vanilla()) {
@@ -82,7 +90,7 @@ public final class PromptScreen extends Screen {
       this.box.setX(this.px + 18);
       this.box.setY(this.py + 44);
       this.box.setWidth(this.pw - 36);
-      super.extractRenderState(g, mouseX, mouseY, delta);
+      super.extractRenderState(g);
       this.drawButton(g, mouseX, mouseY, this.px + this.pw - 110, this.py + this.ph - 34, 98, 22, Component.translatable("screen.voxymapaddon.ui.save").getString(), true, e);
       this.drawButton(g, mouseX, mouseY, this.px + this.pw - 110 - 90, this.py + this.ph - 34, 82, 22, Component.translatable("gui.cancel").getString(), false, e);
       g.pose().popMatrix();
@@ -96,7 +104,7 @@ public final class PromptScreen extends Screen {
       this.box.setX(this.px + 18);
       this.box.setY(this.py + 42);
       this.box.setWidth(this.pw - 36);
-      super.extractRenderState(g, mouseX, mouseY, delta);
+      super.extractRenderState(g);
       int by = this.py + this.ph - 34;
       int sx = this.px + this.pw - 110;
       int cx = sx - 90;

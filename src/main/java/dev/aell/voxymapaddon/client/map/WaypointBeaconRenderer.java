@@ -2,7 +2,7 @@ package dev.aell.voxymapaddon.client.map;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.aell.voxymapaddon.client.VoxyMapClient;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -19,10 +19,11 @@ public final class WaypointBeaconRenderer {
    }
 
    public static void register() {
-      LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(WaypointBeaconRenderer::render);
+      // 26.4: после прозрачных фич контекст — это проход рендера без PoseStack; лучи отдаём при сборе, как метки
+      LevelRenderEvents.COLLECT_SUBMITS.register(WaypointBeaconRenderer::render);
    }
 
-   private static void render(LevelRenderContext context) {
+   private static void render(LevelSubmitContext context) {
       try {
          renderBeams(context);
       } catch (RuntimeException var2) {
@@ -33,7 +34,7 @@ public final class WaypointBeaconRenderer {
       }
    }
 
-   private static void renderBeams(LevelRenderContext context) {
+   private static void renderBeams(LevelSubmitContext context) {
       Minecraft minecraft = Minecraft.getInstance();
       if (minecraft.level != null
          && minecraft.player != null

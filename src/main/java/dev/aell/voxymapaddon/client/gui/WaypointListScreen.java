@@ -274,7 +274,7 @@ public final class WaypointListScreen extends Screen {
 
          for (Button button : List.of(row.edit(), row.share(), row.visibility(), row.delete())) {
             button.setY(y);
-            button.visible = inside;
+            button.setVisible(inside);
          }
       }
    }
@@ -301,17 +301,25 @@ public final class WaypointListScreen extends Screen {
       }
    }
 
-   public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickDelta) {
+   public void extractBackground(GuiGraphicsExtractor graphics) {
+      // 26.4: мышь и доля тика больше не передаются параметрами
+      int mouseX = graphics.mouseX();
+      int mouseY = graphics.mouseY();
+      float tickDelta = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
       if (UiStyles.current().vanilla()) {
          // ваниль: размытый внутримировой фон меню
-         super.extractBackground(graphics, mouseX, mouseY, tickDelta);
+         super.extractBackground(graphics);
          return;
       }
 
       graphics.fill(0, 0, this.width, this.height, Ui.DIM);
    }
 
-   public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickDelta) {
+   public void extractRenderState(GuiGraphicsExtractor graphics) {
+      // 26.4: мышь и доля тика больше не передаются параметрами
+      int mouseX = graphics.mouseX();
+      int mouseY = graphics.mouseY();
+      float tickDelta = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
       boolean vanilla = UiStyles.current().vanilla();
       if (vanilla) {
          // ваниль: список на внутримировом фоне между разделителями шапки и подвала
@@ -358,7 +366,7 @@ public final class WaypointListScreen extends Screen {
          graphics.text(this.font, this.status, this.contentLeft, this.height - 36 + 4, vanilla ? 0xFF55FF55 : Ui.ACCENT);
       }
 
-      super.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+      super.extractRenderState(graphics);
    }
 
    private void drawRow(GuiGraphicsExtractor graphics, WaypointListScreen.Row row, int y, Player player) {

@@ -5,7 +5,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import dev.aell.voxymapaddon.client.compat.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -41,12 +41,12 @@ final class MinimapCanvas {
       }
 
       if (texture != null) {
-         minecraft.getTextureManager().release(id);
+         dev.aell.voxymapaddon.client.compat.DynamicTexture.release(id);
       }
 
       id = Identifier.fromNamespaceAndPath("voxymapaddon", "minimap_canvas_" + generation++);
       texture = new DynamicTexture(() -> "VoxyMap minimap canvas", wanted, wanted, false);
-      minecraft.getTextureManager().register(id, texture);
+      dev.aell.voxymapaddon.client.compat.DynamicTexture.register(id, texture);
       side = wanted;
       stale = true;
    }

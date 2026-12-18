@@ -119,7 +119,7 @@ public final class Shape {
       if (ir > 0 && w <= 1024 && h <= 1024) {
          net.minecraft.resources.Identifier mask = mask(w, h, ir, s);
          if (mask != null) {
-            g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, mask, x, y, 0.0F, 0.0F, w, h, w, h, color);
+            g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, mask, x, y, 0.0F, 0.0F, w, h, w, h, color);
             return;
          }
       }
@@ -154,7 +154,7 @@ public final class Shape {
             }
          }
       }, 0, 0, w, h, ir, s);
-      net.minecraft.client.renderer.texture.DynamicTexture texture = new net.minecraft.client.renderer.texture.DynamicTexture(() -> "VoxyMap shape", w, h, false);
+      dev.aell.voxymapaddon.client.compat.DynamicTexture texture = new dev.aell.voxymapaddon.client.compat.DynamicTexture(() -> "VoxyMap shape", w, h, false);
       for (int yy = 0; yy < h; yy++) {
          for (int xx = 0; xx < w; xx++) {
             int a = Math.round(alpha[yy * w + xx] * 255.0F);
@@ -164,12 +164,11 @@ public final class Shape {
 
       texture.upload();
       id = net.minecraft.resources.Identifier.fromNamespaceAndPath("voxymapaddon", "shape/" + maskIds++);
-      var textures = net.minecraft.client.Minecraft.getInstance().getTextureManager();
-      textures.register(id, texture);
+      dev.aell.voxymapaddon.client.compat.DynamicTexture.register(id, texture);
       MASKS.put(key, id);
       if (MASKS.size() > MASK_LIMIT) {
          var it = MASKS.entrySet().iterator();
-         textures.release(it.next().getValue());
+         dev.aell.voxymapaddon.client.compat.DynamicTexture.release(it.next().getValue());
          it.remove();
       }
 

@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import dev.aell.voxymapaddon.client.compat.DynamicTexture;
 
 /**
  * Отрисовка 2D-карты плитками {@link Map2dEngine}. Текстуры живут, пока жив мир (между открытиями карты), поэтому
@@ -250,7 +250,7 @@ public final class Map2dTiles {
     * светом неба: игра сама освещает её как солнце днём и луна ночью. Сквозь пустые места видно 3D ниже среза.
     * Без крышки срезанная порода просвечивала: у Voxy нет граней внутри сплошного камня.
     */
-   public void drawCap3D(net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext context, int slice, double centerX, double centerZ, double bpp, double[] bounds) {
+   public void drawCap3D(net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext context, int slice, double centerX, double centerZ, double bpp, double[] bounds) {
       int variant = Map2dEngine.capVariant(slice);
       this.engine.pump();
       this.engine.setWantedVariant(variant);
@@ -410,7 +410,7 @@ public final class Map2dTiles {
     * Кусок крышки (мировой угол wx, wz) — целиком или, если его задевает дыра фокуса, сеткой 64×64 без клеток в дыре.
     */
    private void submitCapHoled(
-      net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext context, Tile tile, double wx, double wz, net.minecraft.world.phys.Vec3 cam,
+      net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext context, Tile tile, double wx, double wz, net.minecraft.world.phys.Vec3 cam,
       float y, int span, float u0, float v0, float uv, double[] hole
    ) {
       if (hole == null || wx + span < hole[0] - hole[2] || wx > hole[0] + hole[2] || wz + span < hole[1] - hole[2] || wz > hole[1] + hole[2]) {
@@ -421,7 +421,7 @@ public final class Map2dTiles {
       var mc = net.minecraft.client.Minecraft.getInstance();
       if (tile.id == null) {
          tile.id = net.minecraft.resources.Identifier.fromNamespaceAndPath("voxymapaddon", "map2d/cap" + capIds++);
-         mc.getTextureManager().register(tile.id, tile.texture);
+         dev.aell.voxymapaddon.client.compat.DynamicTexture.register(tile.id, tile.texture);
       }
 
       int grid = 64;
@@ -457,11 +457,11 @@ public final class Map2dTiles {
     * света сущностей (у них яркость скакала от кадра к кадру — свет перенастраивают другие части кадра), с игровым светом
     * неба (день/ночь) и со сдвигом глубины к камере — на дальних расстояниях плоскость не «дерётся» с гранями Voxy.
     */
-   private void submitCap(net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext context, Tile tile, double x, float y, double z, int span, float u0, float v0, float uv) {
+   private void submitCap(net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext context, Tile tile, double x, float y, double z, int span, float u0, float v0, float uv) {
       var mc = net.minecraft.client.Minecraft.getInstance();
       if (tile.id == null) {
          tile.id = net.minecraft.resources.Identifier.fromNamespaceAndPath("voxymapaddon", "map2d/cap" + capIds++);
-         mc.getTextureManager().register(tile.id, tile.texture);
+         dev.aell.voxymapaddon.client.compat.DynamicTexture.register(tile.id, tile.texture);
       }
 
       float x0 = (float)x;
@@ -531,7 +531,7 @@ public final class Map2dTiles {
       return quads;
    }
 
-   private void submitHonest(net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext context, float[] quads, double x, float y, double z) {
+   private void submitHonest(net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext context, float[] quads, double x, float y, double z) {
       float ox = (float)x;
       float oz = (float)z;
       context.submitNodeCollector().submitCustomGeometry(context.poseStack(),
@@ -583,7 +583,7 @@ public final class Map2dTiles {
    private static void release(Tile t) {
       if (t.id != null) {
          // зарегистрированную текстуру закрывает сам менеджер текстур
-         net.minecraft.client.Minecraft.getInstance().getTextureManager().release(t.id);
+         dev.aell.voxymapaddon.client.compat.DynamicTexture.release(t.id);
       } else if (t.texture != null) {
          t.texture.close();
       }

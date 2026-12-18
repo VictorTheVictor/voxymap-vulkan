@@ -62,7 +62,11 @@ public final class VmSettingsScreen extends Screen implements SettingsModel.Host
    }
 
    @Override
-   public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+   public void extractBackground(GuiGraphicsExtractor g) {
+      // 26.4: мышь и доля тика больше не передаются параметрами
+      int mouseX = g.mouseX();
+      int mouseY = g.mouseY();
+      float delta = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
       // затемнение рисуем сами в extractRenderState (вместе с анимацией); ванильное размытие не нужно
    }
 
@@ -85,7 +89,11 @@ public final class VmSettingsScreen extends Screen implements SettingsModel.Host
    }
 
    @Override
-   public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+   public void extractRenderState(GuiGraphicsExtractor g) {
+      // 26.4: мышь и доля тика больше не передаются параметрами
+      int mouseX = g.mouseX();
+      int mouseY = g.mouseY();
+      float delta = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
       if (UiStyles.current().vanilla()) {
          // ванильный экран настроек: прозрачный фон мира и тайловая панель без анимаций
          this.extractTransparentBackground(g);

@@ -24,6 +24,9 @@ public abstract class VoxyNormalPipelineFogMixin {
       at = {@At(
          value = "INVOKE",
          target = "Lorg/lwjgl/opengl/GL30C;glUniform4f(IFFFF)V"
+      ), @At(
+         value = "INVOKE",
+         target = "Lme/cortex/voxy/client/core/gl/vgl/VGL;glUniform4f(IFFFF)V"
       )},
       require = 0
    )

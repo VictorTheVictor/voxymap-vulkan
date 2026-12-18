@@ -13,7 +13,7 @@ public final class UiSound {
    public static void click() {
       Minecraft mc = Minecraft.getInstance();
       if (mc != null) {
-         mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+         mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
       }
    }
 }

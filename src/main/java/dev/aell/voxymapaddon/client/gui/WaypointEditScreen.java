@@ -56,19 +56,27 @@ public final class WaypointEditScreen extends Screen {
       this.setInitialFocus(this.form.nameBox());
    }
 
-   public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickDelta) {
+   public void extractBackground(GuiGraphicsExtractor graphics) {
+      // 26.4: мышь и доля тика больше не передаются параметрами
+      int mouseX = graphics.mouseX();
+      int mouseY = graphics.mouseY();
+      float tickDelta = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
       if (dev.aell.voxymapaddon.client.ui.style.UiStyles.current().vanilla()) {
          // ваниль: размытый внутримировой фон меню
-         super.extractBackground(graphics, mouseX, mouseY, tickDelta);
+         super.extractBackground(graphics);
          return;
       }
 
       graphics.fill(0, 0, this.width, this.height, dev.aell.voxymapaddon.client.ui.Ui.DIM);
    }
 
-   public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickDelta) {
+   public void extractRenderState(GuiGraphicsExtractor graphics) {
+      // 26.4: мышь и доля тика больше не передаются параметрами
+      int mouseX = graphics.mouseX();
+      int mouseY = graphics.mouseY();
+      float tickDelta = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
       this.form.extractPanel(graphics, this.font);
-      super.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+      super.extractRenderState(graphics);
       this.form.extractOverlay(graphics, this.font);
    }
 

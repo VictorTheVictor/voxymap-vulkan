@@ -136,7 +136,11 @@ public final class WindowMapScreen extends Screen {
       return VoxyMapCameraController.pose(end, this.centerX, this.centerY, this.centerZ, yaw, pitchControl, blocksPerPixel);
    }
 
-   public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+   public void extractBackground(GuiGraphicsExtractor g) {
+      // 26.4: мышь и доля тика больше не передаются параметрами
+      int mouseX = g.mouseX();
+      int mouseY = g.mouseY();
+      float delta = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
       UiStyle st = UiStyles.current();
       if (st.vanilla()) {
          st.bigPanel(g, this.panelX, this.panelY, this.panelWidth, this.panelHeight, 1.0F);
@@ -146,7 +150,11 @@ public final class WindowMapScreen extends Screen {
       Shape.stroke(g, this.panelX, this.panelY, this.panelWidth, this.panelHeight, Ui.R_PANEL, 1.0F, Ui.EDGE);
    }
 
-   public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+   public void extractRenderState(GuiGraphicsExtractor g) {
+      // 26.4: мышь и доля тика больше не передаются параметрами
+      int mouseX = g.mouseX();
+      int mouseY = g.mouseY();
+      float delta = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
       Player player = this.minecraft.player;
       if (player != null && this.minecraft.level != null) {
          this.moveWithKeyboard();
@@ -193,7 +201,7 @@ public final class WindowMapScreen extends Screen {
             lineY += 9;
          }
 
-         super.extractRenderState(g, mouseX, mouseY, delta);
+         super.extractRenderState(g);
       } else {
          this.onClose();
       }
@@ -329,7 +337,7 @@ public final class WindowMapScreen extends Screen {
    public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
       if (this.rotating) {
          yaw += deltaX * 0.01;
-         pitchControl = Mth.clamp(pitchControl + deltaY * 0.006, 0.0, 1.285);
+         pitchControl = dev.aell.voxymapaddon.client.compat.Clamp.clamp(pitchControl + deltaY * 0.006, 0.0, 1.285);
          return true;
       } else if (this.dragging) {
          this.following = false;
@@ -359,13 +367,13 @@ public final class WindowMapScreen extends Screen {
       if (scrollY == 0.0) {
          return true;
       } else if (this.threeD()) {
-         blocksPerPixel = Mth.clamp(blocksPerPixel * Math.pow(0.82, scrollY), 0.125, 256.0);
+         blocksPerPixel = dev.aell.voxymapaddon.client.compat.Clamp.clamp(blocksPerPixel * Math.pow(0.82, scrollY), 0.125, 256.0);
          return true;
       } else {
          FlatMapRenderer.View before = this.view();
          double anchorX = before.worldX(mouseX);
          double anchorZ = before.worldZ(mouseY);
-         double zoomed = Mth.clamp(pixelsPerBlock * Math.pow(1.25, scrollY), 0.125, 8.0);
+         double zoomed = dev.aell.voxymapaddon.client.compat.Clamp.clamp(pixelsPerBlock * Math.pow(1.25, scrollY), 0.125, 8.0);
          if (zoomed == pixelsPerBlock) {
             return true;
          } else {

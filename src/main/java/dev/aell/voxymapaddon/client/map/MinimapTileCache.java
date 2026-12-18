@@ -462,7 +462,7 @@ final class MinimapTileCache {
    }
 
    private static boolean isWater(BlockState state) {
-      return state.getFluidState().getType().isSame(Fluids.WATER);
+      return state.getFluidState().getType() == Fluids.WATER;
    }
 
    static MinimapTileCache.Shade shadeOf(int height, int northHeight) {

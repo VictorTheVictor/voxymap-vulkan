@@ -1,13 +1,11 @@
 package dev.aell.voxymapaddon.client.bobby;
 
-import java.lang.reflect.Field;
 import java.nio.charset.Charset;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.biome.BiomeManager;
 
 /**
  * Идентификатор мира для меток и настроек. Строка {@link #getWorldId()} считается так же, как раньше
@@ -15,7 +13,6 @@ import net.minecraft.world.level.biome.BiomeManager;
  * версией мода, остаются на месте. Хеш сида — тот же, по которому Bobby раскладывает свой кэш.
  */
 public final class WorldId {
-    private static Field zoomSeed;
 
     public final ResourceKey<Level> key;
     public final long biomeSeed;
@@ -30,15 +27,8 @@ public final class WorldId {
     }
 
     public static long seedHash(Level level) {
-        try {
-            if (zoomSeed == null) {
-                zoomSeed = BiomeManager.class.getDeclaredField("biomeZoomSeed");
-                zoomSeed.setAccessible(true);
-            }
-            return zoomSeed.getLong(level.getBiomeManager());
-        } catch (ReflectiveOperationException e) {
-            return 0L;
-        }
+        // 26.4 no longer sends the hashed seed to clients; Bobby 5.2.18+ stores every world under "0".
+        return 0L;
     }
 
     public WorldId inDimension(ResourceKey<Level> other) {

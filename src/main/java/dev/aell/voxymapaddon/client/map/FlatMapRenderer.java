@@ -4,7 +4,7 @@ import dev.aell.voxymapaddon.client.gui.WaypointIcons;
 import dev.aell.voxymapaddon.client.integration.LitematicaPlusBridge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 
@@ -65,7 +65,7 @@ public final class FlatMapRenderer {
                int y0 = (int)Math.round(view.screenY((double)regionZ * size));
                int y1 = (int)Math.round(view.screenY((double)(regionZ + 1) * size));
                if (x1 > x0 && y1 > y0) {
-                  g.blit(RenderPipelines.GUI_TEXTURED, texture, x0, y0, 0.0F, 0.0F, x1 - x0, y1 - y0, size, size, size, size, -1);
+                  g.blit(GuiPipeline.TEXTURED, texture, x0, y0, 0.0F, 0.0F, x1 - x0, y1 - y0, size, size, size, size, -1);
                }
             }
          }

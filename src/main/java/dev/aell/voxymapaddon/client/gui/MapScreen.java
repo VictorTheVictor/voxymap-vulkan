@@ -417,7 +417,11 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       }
    }
 
-   public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+   public void extractRenderState(GuiGraphicsExtractor g) {
+      // 26.4: мышь и доля тика больше не передаются параметрами
+      int mouseX = g.mouseX();
+      int mouseY = g.mouseY();
+      float delta = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
       this.lastMouseX = mouseX;
       this.lastMouseY = mouseY;
       this.publishFocusTarget();
@@ -480,7 +484,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          return 1.0;
       } else {
          double raw = (System.nanoTime() - this.openedAtNanos) / 8.5E8;
-         raw = Mth.clamp(raw, 0.0, 1.0);
+         raw = dev.aell.voxymapaddon.client.compat.Clamp.clamp(raw, 0.0, 1.0);
          return 1.0 - Math.pow(1.0 - raw, 3.0);
       }
    }
@@ -848,7 +852,11 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       this.publishFocusTarget();
    }
 
-   public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+   public void extractBackground(GuiGraphicsExtractor g) {
+      // 26.4: мышь и доля тика больше не передаются параметрами
+      int mouseX = g.mouseX();
+      int mouseY = g.mouseY();
+      float delta = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
    }
 
    private void syncWorldCamera() {
@@ -1116,7 +1124,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       dev.aell.voxymapaddon.client.map.Map2dEngine engine = this.mode2D ? this.engine2D() : null;
       int min = engine != null ? engine.dim().minY() : this.minecraft.level != null ? this.minecraft.level.getMinY() : -64;
       int max = engine != null ? engine.dim().maxY() : this.minecraft.level != null ? this.minecraft.level.getMaxY() : 320;
-      this.sliceY = Mth.clamp(y, min, max);
+      this.sliceY = dev.aell.voxymapaddon.client.compat.Clamp.clamp(y, min, max);
       if (this.cave()) {
          this.caveHintAt = System.nanoTime();
       }
@@ -1708,8 +1716,8 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
 
       int pw = Math.max(this.minecraft.font.width(title), bw - 4) + pad * 2;
       int ph = 12 + 20 + pad * 2;
-      int px = Mth.clamp((p0.x + p1.x) / 2 - pw / 2, 8, Math.max(8, this.width - pw - 8));
-      int py = Mth.clamp(Math.max(p0.y, p1.y) + 8, 8, Math.max(8, this.height - ph - 40));
+      int px = dev.aell.voxymapaddon.client.compat.Clamp.clamp((p0.x + p1.x) / 2 - pw / 2, 8, Math.max(8, this.width - pw - 8));
+      int py = dev.aell.voxymapaddon.client.compat.Clamp.clamp(Math.max(p0.y, p1.y) + 8, 8, Math.max(8, this.height - ph - 40));
       if (ui().vanilla()) {
          ui().popup(g, px, py, pw, ph, 1.0F);
       } else {
@@ -2094,7 +2102,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       }
 
       float t = (System.nanoTime() - this.caveHintAt) / 1.0E9F;
-      return Mth.clamp(1.0F - Math.max(0.0F, t - 1.0F) / 9.0F, 0.0F, 1.0F);
+      return dev.aell.voxymapaddon.client.compat.Clamp.clamp(1.0F - Math.max(0.0F, t - 1.0F) / 9.0F, 0.0F, 1.0F);
    }
 
    /** Подсветка строки высоты в колонке справа — та же, что у высоты пещер. */
@@ -2122,7 +2130,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       }
 
       float t = age / 1.0E9F;
-      float alpha = Mth.clamp(1.0F - Math.max(0.0F, t - 1.0F) / 9.0F, 0.0F, 1.0F);
+      float alpha = dev.aell.voxymapaddon.client.compat.Clamp.clamp(1.0F - Math.max(0.0F, t - 1.0F) / 9.0F, 0.0F, 1.0F);
       String text = Component.translatable("screen.voxymapaddon.dimension.missing").getString();
       int w = this.minecraft.font.width(text);
       int x = (this.width - w) / 2;
@@ -2283,7 +2291,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          String title = "VoxyMap · Aell_";
          int titleAlpha = (int)(255.0 * (1.0 - Math.abs(progress - 0.35) / 0.35));
          if (titleAlpha > 0) {
-            int color = Mth.clamp(titleAlpha, 0, 255) << 24 | (dev.aell.voxymapaddon.client.ui.Ui.TEXT & 0x00FFFFFF);
+            int color = dev.aell.voxymapaddon.client.compat.Clamp.clamp(titleAlpha, 0, 255) << 24 | (dev.aell.voxymapaddon.client.ui.Ui.TEXT & 0x00FFFFFF);
             g.centeredText(this.minecraft.font, title, this.width / 2, this.height / 2 - 5, color);
          }
       }
@@ -2315,7 +2323,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          float timeFade = 1.0F;
          if (fadeByTime && s.length >= 4) {
             long ageMs = Math.max(0L, now - (long)s[3]);
-            float u = Mth.clamp(1.0F - (float)ageMs / (float)maxLifetime, 0.0F, 1.0F);
+            float u = dev.aell.voxymapaddon.client.compat.Clamp.clamp(1.0F - (float)ageMs / (float)maxLifetime, 0.0F, 1.0F);
             timeFade = u * u * (3.0F - 2.0F * u);
          }
 
@@ -3090,7 +3098,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
                   ? placement.name()
                   : placement.name() + "  " + String.format(Locale.ROOT, "%.1f%%", placement.progress() * 100.0);
                int labelWidth = this.minecraft.font.width(label) + 8;
-               int labelX = Mth.clamp(labelPoint.x - labelWidth / 2, 3, Math.max(3, this.width - labelWidth - 3));
+               int labelX = dev.aell.voxymapaddon.client.compat.Clamp.clamp(labelPoint.x - labelWidth / 2, 3, Math.max(3, this.width - labelWidth - 3));
                int labelY = labelPoint.y - 14;
                MapScreen.ScreenRect rect = new MapScreen.ScreenRect(labelX, labelY, labelWidth, 11);
                boolean hovered = rect.contains((double)mouseX, (double)mouseY) || schematicObjectId(placement).equals(this.selectedObjectId);
@@ -3370,7 +3378,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       }
 
       int labelWidth = this.minecraft.font.width(label) + 8;
-      int labelX = Mth.clamp(point.x - labelWidth / 2, 3, Math.max(3, this.width - labelWidth - 3));
+      int labelX = dev.aell.voxymapaddon.client.compat.Clamp.clamp(point.x - labelWidth / 2, 3, Math.max(3, this.width - labelWidth - 3));
       int labelY = modelShown ? point.y - (int)Math.ceil(modelPixels) - 14 : point.y - extent - 13;
       this.pill(g, labelX, labelY, labelWidth, hovered, color);
       g.text(this.minecraft.font, label, labelX + 4, labelY + 2, tc(dev.aell.voxymapaddon.client.ui.style.UiStyle.Role.TEXT));
@@ -3415,7 +3423,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
                   MapScreen.ScreenPoint labelPoint = this.projectToScreen(territory.centroidX(), this.viewCenterY, territory.centroidZ());
                   if (labelPoint != null && labelPoint.x >= 6 && labelPoint.x < this.width - 6 && labelPoint.y >= 12 && labelPoint.y < this.height - 6) {
                      int labelWidth = this.minecraft.font.width(territory.name()) + 8;
-                     int labelX = Mth.clamp(labelPoint.x - labelWidth / 2, 3, Math.max(3, this.width - labelWidth - 3));
+                     int labelX = dev.aell.voxymapaddon.client.compat.Clamp.clamp(labelPoint.x - labelWidth / 2, 3, Math.max(3, this.width - labelWidth - 3));
                      int labelY = labelPoint.y - 5;
                      this.flatTag(g, labelX, labelY, labelWidth, 11, -1727854316, territory.color(), territory.name());
                   }
@@ -3443,7 +3451,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
                   }
 
                   int labelWidth = this.minecraft.font.width(label) + 8;
-                  int labelX = Mth.clamp(point.x - labelWidth / 2, 3, Math.max(3, this.width - labelWidth - 3));
+                  int labelX = dev.aell.voxymapaddon.client.compat.Clamp.clamp(point.x - labelWidth / 2, 3, Math.max(3, this.width - labelWidth - 3));
                   int labelY = point.y - 26;
                   projected.add(new MapScreen.ProjectedWaypoint(waypoint, point, label, labelX, labelY, labelWidth, 11));
                }
@@ -3600,12 +3608,12 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       int cardX;
       int cardY;
       if (pt != null) {
-         cardX = Mth.clamp(pt.x - cardW / 2, 8, Math.max(8, this.width - cardW - 8));
+         cardX = dev.aell.voxymapaddon.client.compat.Clamp.clamp(pt.x - cardW / 2, 8, Math.max(8, this.width - cardW - 8));
          cardY = pt.y + 14;
          if (cardY + cardH > this.height - 30) {
             cardY = pt.y - 30 - cardH;
          }
-         cardY = Mth.clamp(cardY, 8, Math.max(8, this.height - cardH - 8));
+         cardY = dev.aell.voxymapaddon.client.compat.Clamp.clamp(cardY, 8, Math.max(8, this.height - cardH - 8));
       } else {
          cardX = this.width / 2 - cardW / 2;
          cardY = this.height - cardH - 36;
@@ -3834,7 +3842,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          this.waypointForm.extractPanel(g, this.minecraft.font);
 
          for (AbstractWidget widget : this.waypointForm.widgets()) {
-            widget.extractRenderState(g, mouseX, mouseY, delta);
+            widget.extractRenderState(g);
          }
 
          this.waypointForm.extractOverlay(g, this.minecraft.font);
@@ -4418,7 +4426,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       if (showCone && marker.isActivePlayer()) {
          double nearest = this.nearestActiveMarkerDistance(entry, projected);
          if (!hovered && !(nearest >= 52.0)) {
-            this.drawPlayerDirectionTick(g, marker, point, Mth.clamp(nearest * 0.28, 6.0, 11.0));
+            this.drawPlayerDirectionTick(g, marker, point, dev.aell.voxymapaddon.client.compat.Clamp.clamp(nearest * 0.28, 6.0, 11.0));
          } else {
             this.drawPlayerViewCone(g, marker, point);
          }
@@ -4486,7 +4494,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          int headSize = 10;
          int headGap = inlineHead ? headSize + 3 : 0;
          int labelWidth = this.minecraft.font.width(label) + 8 + headGap;
-         int labelX = Mth.clamp(point.x - labelWidth / 2, 3, Math.max(3, this.width - labelWidth - 3));
+         int labelX = dev.aell.voxymapaddon.client.compat.Clamp.clamp(point.x - labelWidth / 2, 3, Math.max(3, this.width - labelWidth - 3));
          this.pill(g, labelX, labelY, labelWidth, hovered, color);
          if (inlineHead) {
             PlayerHeadIcon.draw(g, skin, labelX + 3, labelY + 1, headSize);
@@ -4496,7 +4504,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       } else if (showLabel && inlineHead) {
          int headSize = 10;
          int boxW = headSize + 4;
-         int boxX = Mth.clamp(point.x - boxW / 2, 3, Math.max(3, this.width - boxW - 3));
+         int boxX = dev.aell.voxymapaddon.client.compat.Clamp.clamp(point.x - boxW / 2, 3, Math.max(3, this.width - boxW - 3));
          this.pill(g, boxX, labelY, boxW, hovered, color);
          PlayerHeadIcon.draw(g, skin, boxX + 2, labelY + 1, headSize);
       }
@@ -4548,7 +4556,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
    }
 
    private void drawPlayerViewCone(GuiGraphicsExtractor g, MapScreen.PlayerMarker marker, MapScreen.ScreenPoint origin) {
-      double worldLength = Mth.clamp(this.blocksPerPixel * 34.0, 12.0, 96.0);
+      double worldLength = dev.aell.voxymapaddon.client.compat.Clamp.clamp(this.blocksPerPixel * 34.0, 12.0, 96.0);
       MapScreen.ScreenPoint left = this.projectViewConePoint(marker, marker.yawDegrees - 32.0, worldLength);
       MapScreen.ScreenPoint right = this.projectViewConePoint(marker, marker.yawDegrees + 32.0, worldLength);
       MapScreen.ScreenPoint lookPoint = this.projectViewConePoint(marker, marker.yawDegrees, worldLength);
@@ -4566,7 +4574,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
    private void drawLocalViewDirection(GuiGraphicsExtractor g, MapScreen.PlayerMarker marker, MapScreen.ScreenPoint origin) {
       if (Float.isFinite(marker.yawDegrees)) {
          double halfAngle = this.localViewHalfAngleDegrees();
-         double worldLength = Mth.clamp(this.blocksPerPixel * 90.0, 16.0, 192.0);
+         double worldLength = dev.aell.voxymapaddon.client.compat.Clamp.clamp(this.blocksPerPixel * 90.0, 16.0, 192.0);
          MapScreen.ScreenPoint left = this.projectViewConePoint(marker, marker.yawDegrees - halfAngle, worldLength);
          MapScreen.ScreenPoint right = this.projectViewConePoint(marker, marker.yawDegrees + halfAngle, worldLength);
          MapScreen.ScreenPoint ahead = this.projectViewConePoint(marker, marker.yawDegrees, worldLength);
@@ -4592,7 +4600,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       double verticalFov = this.minecraft != null ? ((Integer)this.minecraft.options.fov().get()).intValue() : 70.0;
       double aspect = this.height > 0 ? (double)this.width / this.height : 1.7777777777777777;
       double half = Math.toDegrees(Math.atan(Math.tan(Math.toRadians(verticalFov) * 0.5) * aspect));
-      return Mth.clamp(half, 20.0, 75.0);
+      return dev.aell.voxymapaddon.client.compat.Clamp.clamp(half, 20.0, 75.0);
    }
 
    private void drawArrowHead(GuiGraphicsExtractor g, MapScreen.ScreenPoint from, MapScreen.ScreenPoint tip, int size, int color) {
@@ -4614,7 +4622,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
    }
 
    private void drawPlayerDirectionTick(GuiGraphicsExtractor g, MapScreen.PlayerMarker marker, MapScreen.ScreenPoint origin, double screenLength) {
-      MapScreen.ScreenPoint farPoint = this.projectViewConePoint(marker, marker.yawDegrees, Mth.clamp(this.blocksPerPixel * 34.0, 12.0, 96.0));
+      MapScreen.ScreenPoint farPoint = this.projectViewConePoint(marker, marker.yawDegrees, dev.aell.voxymapaddon.client.compat.Clamp.clamp(this.blocksPerPixel * 34.0, 12.0, 96.0));
       if (farPoint != null) {
          double dx = farPoint.x - origin.x;
          double dy = farPoint.y - origin.y;
@@ -4786,7 +4794,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
 
    private void drawXaeroTransition(GuiGraphicsExtractor g) {
       double raw = (System.nanoTime() - this.xaeroTransitionStartedAt) / 3.8E8;
-      raw = Mth.clamp(raw, 0.0, 1.0);
+      raw = dev.aell.voxymapaddon.client.compat.Clamp.clamp(raw, 0.0, 1.0);
       double eased = 1.0 - Math.pow(1.0 - raw, 3.0);
       int maxRadius = Math.max(this.width, this.height) + 120;
       int radius = (int)(maxRadius * eased);
@@ -4980,7 +4988,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       double from = Double.isNaN(this.zoomTarget) ? this.blocksPerPixel : this.zoomTarget;
       double minBpp = this.mode2D ? 0.0625 : VoxyMapCameraController.minBlocksPerPixel();
       double maxBpp = this.mode2D ? 64.0 : 256.0;
-      this.zoomTarget = Mth.clamp(from * factor, minBpp, maxBpp);
+      this.zoomTarget = dev.aell.voxymapaddon.client.compat.Clamp.clamp(from * factor, minBpp, maxBpp);
       this.zoomMouseX = mouseX;
       this.zoomMouseY = mouseY;
    }
@@ -5334,7 +5342,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
 
          if (!this.mode2D) {
             this.viewYaw += deltaX * 0.01;
-            this.viewPitch = Mth.clamp(this.viewPitch + deltaY * 0.006, 0.0, 1.285);
+            this.viewPitch = dev.aell.voxymapaddon.client.compat.Clamp.clamp(this.viewPitch + deltaY * 0.006, 0.0, 1.285);
             this.syncWorldCamera();
          } else if (this.rightPressMoved) {
             // 2D: протягивание с ПКМ выделяет прямоугольник по границам чанков

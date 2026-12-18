@@ -23,7 +23,7 @@ public abstract class ForeignSkyMixin {
       }
 
       state.skybox = skybox;
-      state.shouldRenderDarkDisc = false;
+      state.hasSkyOccluder = false; // 26.4: тёмный диск под горизонтом стал «окклюдером неба»
       state.starBrightness = 0.0F;
       state.skyColor = new Vector3f(0.0F, 0.0F, 0.0F);
       state.endFlashIntensity = 0.0F;

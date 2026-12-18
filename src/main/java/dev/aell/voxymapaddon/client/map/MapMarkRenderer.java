@@ -6,7 +6,7 @@ import dev.aell.voxymapaddon.client.VoxyMapClient;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -39,7 +39,7 @@ public final class MapMarkRenderer {
       LevelRenderEvents.COLLECT_SUBMITS.register(MapMarkRenderer::render);
    }
 
-   private static void render(LevelRenderContext context) {
+   private static void render(LevelSubmitContext context) {
       try {
          renderMarks(context);
       } catch (RuntimeException e) {
@@ -50,7 +50,7 @@ public final class MapMarkRenderer {
       }
    }
 
-   private static void renderMarks(LevelRenderContext context) {
+   private static void renderMarks(LevelSubmitContext context) {
       Minecraft mc = Minecraft.getInstance();
       ClientLevel level = mc.level;
       lastDrawn = 0;
@@ -108,11 +108,11 @@ public final class MapMarkRenderer {
     */
    private static net.minecraft.resources.Identifier white() {
       if (whiteId == null) {
-         net.minecraft.client.renderer.texture.DynamicTexture texture = new net.minecraft.client.renderer.texture.DynamicTexture(() -> "VoxyMap white", 1, 1, false);
+         dev.aell.voxymapaddon.client.compat.DynamicTexture texture = new dev.aell.voxymapaddon.client.compat.DynamicTexture(() -> "VoxyMap white", 1, 1, false);
          texture.getPixels().setPixelABGR(0, 0, 0xFFFFFFFF);
          texture.upload();
          whiteId = net.minecraft.resources.Identifier.fromNamespaceAndPath("voxymapaddon", "mapmarks/white");
-         Minecraft.getInstance().getTextureManager().register(whiteId, texture);
+         dev.aell.voxymapaddon.client.compat.DynamicTexture.register(whiteId, texture);
       }
 
       return whiteId;

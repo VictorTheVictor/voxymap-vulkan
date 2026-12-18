@@ -3,7 +3,7 @@ package dev.aell.voxymapaddon.client.ui;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import dev.aell.voxymapaddon.client.compat.DynamicTexture;
 
 /**
  * Пунктир одним элементом интерфейса: текстура 10×1 (штрих 6, пробел 4) с повтором по u и такая же 1×10 для

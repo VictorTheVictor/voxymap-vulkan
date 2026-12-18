@@ -125,7 +125,10 @@ public abstract class MDICSectionRendererMixin {
     */
    @WrapOperation(
       method = "renderTerrain",
-      at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/ARBIndirectParameters;glMultiDrawElementsIndirectCountARB(IIJJII)V"),
+      at = {
+         @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/ARBIndirectParameters;glMultiDrawElementsIndirectCountARB(IIJJII)V"),
+         @At(value = "INVOKE", target = "Lme/cortex/voxy/client/core/gl/vgl/VGL;glMultiDrawElementsIndirectCountARB(IIJJII)V")
+      },
       require = 0
    )
    private void voxymapaddon$drawFocusFront(int mode, int type, long indirect, long drawcount, int maxdrawcount, int stride, Operation<Void> original) {

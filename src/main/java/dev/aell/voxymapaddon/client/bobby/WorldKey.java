@@ -5,9 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.level.biome.BiomeManager;
 
-import java.lang.reflect.Field;
 import java.nio.file.Path;
 import java.util.Locale;
 
@@ -17,7 +15,6 @@ import java.util.Locale;
  */
 public record WorldKey(String server, String host, long seedHash, Identifier dimension) {
 
-    private static Field zoomSeed;
 
     public static WorldKey of(Minecraft mc, ClientLevel level) {
         String server;
@@ -37,16 +34,8 @@ public record WorldKey(String server, String host, long seedHash, Identifier dim
     }
 
     public static long seedHash(ClientLevel level) {
-        try {
-            if (zoomSeed == null) {
-                zoomSeed = BiomeManager.class.getDeclaredField("biomeZoomSeed");
-                zoomSeed.setAccessible(true);
-            }
-            return zoomSeed.getLong(level.getBiomeManager());
-        } catch (ReflectiveOperationException e) {
-            dev.aell.voxymapaddon.client.VoxyMapClient.LOGGER.warn("Bobby Map: cannot read seed hash", e);
-            return 0L;
-        }
+        // 26.4 no longer sends the hashed seed to clients; Bobby 5.2.18+ stores every world under "0".
+        return 0L;
     }
 
     /** Имя, пригодное как папка на любом диске. */

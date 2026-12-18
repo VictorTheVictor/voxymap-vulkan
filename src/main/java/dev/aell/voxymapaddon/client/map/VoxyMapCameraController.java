@@ -41,20 +41,20 @@ public final class VoxyMapCameraController {
    public static VoxyMapCameraController.Pose pose(
       boolean endDimension, double centerX, double centerY, double centerZ, double yawRadians, double pitchControl, double blocksPerPixel
    ) {
-      float pitchDegrees = Mth.clamp((float)(18.0 + pitchControl * 42.0), 18.0F, 72.0F);
+      float pitchDegrees = dev.aell.voxymapaddon.client.compat.Clamp.clamp((float)(18.0 + pitchControl * 42.0), 18.0F, 72.0F);
       float yawDegrees = (float)Math.toDegrees(yawRadians);
       // в фокусе можно подойти к игроку почти вплотную: угол обзора сужается до 0.1° (обычно не уже 1.5°)
       float minFov = closeUp ? 0.1F : 1.5F;
-      double desiredRange = Mth.clamp(blocksPerPixel * 210.0, closeUp ? 0.5 : 6.0, 8192.0);
+      double desiredRange = dev.aell.voxymapaddon.client.compat.Clamp.clamp(blocksPerPixel * 210.0, closeUp ? 0.5 : 6.0, 8192.0);
       double range;
       float poseFov;
       if (endDimension) {
-         pitchDegrees = Mth.clamp((float)(30.0 + pitchControl * 32.0), 30.0F, 62.0F);
+         pitchDegrees = dev.aell.voxymapaddon.client.compat.Clamp.clamp((float)(30.0 + pitchControl * 32.0), 30.0F, 62.0F);
          range = Math.max(512.0, desiredRange);
-         poseFov = Mth.clamp((float)(70.0 * desiredRange / range), minFov, 70.0F);
+         poseFov = dev.aell.voxymapaddon.client.compat.Clamp.clamp((float)(70.0 * desiredRange / range), minFov, 70.0F);
       } else {
          range = Math.max(1024.0, desiredRange);
-         poseFov = Mth.clamp((float)(70.0 * desiredRange / range), minFov, 70.0F);
+         poseFov = dev.aell.voxymapaddon.client.compat.Clamp.clamp((float)(70.0 * desiredRange / range), minFov, 70.0F);
       }
 
       double pitchRadians = Math.toRadians(pitchDegrees);
@@ -133,7 +133,7 @@ public final class VoxyMapCameraController {
       double top = mc.level != null ? mc.level.getMaxY() : 320.0;
       double gap = cameraY - top;
       near = Math.min(near, gap > 0.0 ? Math.max(4.0, gap * 0.6) : 4.0);
-      return (float)Mth.clamp(near, 0.1, 1024.0);
+      return (float)dev.aell.voxymapaddon.client.compat.Clamp.clamp(near, 0.1, 1024.0);
    }
 
    public static void deactivate() {

@@ -28,10 +28,10 @@ final class NavBlocks {
          return PASS;
       }
       Fluid fluid = state.getFluidState().getType();
-      if (fluid.isSame(Fluids.LAVA)) {
+      if (fluid == Fluids.LAVA) {
          return LAVA;
       }
-      if (fluid.isSame(Fluids.WATER) && !hasCollision(state)) {
+      if (fluid == Fluids.WATER && !hasCollision(state)) {
          return WATER;
       }
       if (state.is(BlockTags.ICE)) {
