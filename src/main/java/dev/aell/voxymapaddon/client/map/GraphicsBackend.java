@@ -25,6 +25,23 @@ public final class GraphicsBackend {
       return kind == GraphicsBackend.Kind.OPENGL;
    }
 
+   /**
+    * The addon's raw GL work (ore mask, roof cut, focus edge, window map) can run: real OpenGL, or Vulkan with the
+    * voxy-vulkan fork, whose GL emulation runs it.
+    */
+   public static boolean rawGl() {
+      return openGl() || (dev.aell.voxymapaddon.client.compat.Gx.VGL && vulkan());
+   }
+
+   private static boolean vulkan() {
+      GraphicsBackend.Kind kind = detected;
+      if (kind == null) {
+         kind = detect();
+      }
+
+      return kind == GraphicsBackend.Kind.VULKAN;
+   }
+
    static GraphicsBackend.Kind classify(String backendName, BooleanSupplier glContextCurrent) {
       String name = backendName == null ? "" : backendName.toLowerCase(Locale.ROOT);
       if (name.contains("opengl")) {
@@ -54,7 +71,9 @@ public final class GraphicsBackend {
 
          GraphicsBackend.Kind kind = classify(name, GraphicsBackend::glContextCurrent);
          detected = kind;
-         if (kind != GraphicsBackend.Kind.OPENGL) {
+         if (kind == GraphicsBackend.Kind.VULKAN && dev.aell.voxymapaddon.client.compat.Gx.VGL) {
+            VoxyMapClient.LOGGER.info("[VoxyMap] Graphics backend is Vulkan: the ore mask, roof cut, focus edge and 3D window map run on Voxy's Vulkan GL emulation.");
+         } else if (kind != GraphicsBackend.Kind.OPENGL) {
             VoxyMapClient.LOGGER
                .info(
                   "[VoxyMap] Graphics backend is {}, not OpenGL: the ore mask, the Nether roof cut in Voxy shaders and the 3D window map are off.",

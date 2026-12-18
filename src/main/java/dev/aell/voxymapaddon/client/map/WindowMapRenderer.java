@@ -7,7 +7,6 @@ import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
-import com.mojang.renderpearl.backend.opengl.GlTextureView;
 import dev.aell.voxymapaddon.client.VoxyMapClient;
 import java.lang.reflect.Method;
 import me.cortex.voxy.client.core.IVoxyRenderSystemHolder;
@@ -61,7 +60,7 @@ public final class WindowMapRenderer {
    }
 
    public static WindowMapRenderer.Status status() {
-      if (failed || GET_OR_CREATE == null || !GraphicsBackend.openGl()) {
+      if (failed || GET_OR_CREATE == null || !GraphicsBackend.rawGl()) {
          return WindowMapRenderer.Status.FAILED;
       } else if (shaderPackInUse()) {
          return WindowMapRenderer.Status.SHADER_PACK;
@@ -103,7 +102,15 @@ public final class WindowMapRenderer {
             WindowMapState.rendering = true;
             Viewport<?> viewport = system.setupViewport(projectionMatrix, modelView, NO_FOG, targetWidth, targetHeight, pose.x(), pose.y(), pose.z());
             if (viewport != null) {
-               system.renderOpaque(viewport, ((GlTextureView)target.getDepthTextureView()).glId(), ((GlTextureView)target.getColorTextureView()).glId());
+               try {
+                  system.renderOpaque(
+                     viewport,
+                     dev.aell.voxymapaddon.client.compat.Gx.textureName(target.getDepthTextureView()),
+                     dev.aell.voxymapaddon.client.compat.Gx.textureName(target.getColorTextureView())
+                  );
+               } finally {
+                  dev.aell.voxymapaddon.client.compat.Gx.endVulkanWork();
+               }
                VIEW_PROJECTION.set(projectionMatrix).mul(modelView);
                cameraX = pose.x();
                cameraY = pose.y();

@@ -49,26 +49,26 @@ public abstract class MDICSectionRendererMixin {
          programId,
          id -> {
             MDICSectionRendererMixin.VoxymapUniformLocations locations = new MDICSectionRendererMixin.VoxymapUniformLocations(
-               GL20C.glGetUniformLocation(id, "voxymapCutawayEnabled"),
-               GL20C.glGetUniformLocation(id, "voxymapGlobalCutawayY"),
-               GL20C.glGetUniformLocation(id, "voxymapApertureCenterX"),
-               GL20C.glGetUniformLocation(id, "voxymapApertureCenterZ"),
-               GL20C.glGetUniformLocation(id, "voxymapApertureInnerY"),
-               GL20C.glGetUniformLocation(id, "voxymapApertureRadius"),
-               GL20C.glGetUniformLocation(id, "voxymapOreMaskEnabled"),
-               GL20C.glGetUniformLocation(id, "voxymapLayerY"),
-               GL20C.glGetUniformLocation(id, "voxymapLayerOn"),
-               GL20C.glGetUniformLocation(id, "voxymapFocusMode"),
-               GL20C.glGetUniformLocation(id, "voxymapFocusPlayer"),
-               GL20C.glGetUniformLocation(id, "voxymapFocusCamera"),
-               GL20C.glGetUniformLocation(id, "voxymapFocusRadius"),
-               GL20C.glGetUniformLocation(id, "voxymapFocusCenter"),
-               GL20C.glGetUniformLocation(id, "voxymapFocusForward"),
-               GL20C.glGetUniformLocation(id, "voxymapFocusDepth"),
-               GL20C.glGetUniformLocation(id, "voxymapFocusWell"),
-               GL20C.glGetUniformLocation(id, "voxymapFocusCut"),
-               GL20C.glGetUniformLocation(id, "voxymapLampPos"),
-               GL20C.glGetUniformLocation(id, "voxymapLampLevel")
+               dev.aell.voxymapaddon.client.compat.Gx.glGetUniformLocation(id, "voxymapCutawayEnabled"),
+               dev.aell.voxymapaddon.client.compat.Gx.glGetUniformLocation(id, "voxymapGlobalCutawayY"),
+               dev.aell.voxymapaddon.client.compat.Gx.glGetUniformLocation(id, "voxymapApertureCenterX"),
+               dev.aell.voxymapaddon.client.compat.Gx.glGetUniformLocation(id, "voxymapApertureCenterZ"),
+               dev.aell.voxymapaddon.client.compat.Gx.glGetUniformLocation(id, "voxymapApertureInnerY"),
+               dev.aell.voxymapaddon.client.compat.Gx.glGetUniformLocation(id, "voxymapApertureRadius"),
+               dev.aell.voxymapaddon.client.compat.Gx.glGetUniformLocation(id, "voxymapOreMaskEnabled"),
+               dev.aell.voxymapaddon.client.compat.Gx.glGetUniformLocation(id, "voxymapLayerY"),
+               dev.aell.voxymapaddon.client.compat.Gx.glGetUniformLocation(id, "voxymapLayerOn"),
+               dev.aell.voxymapaddon.client.compat.Gx.glGetUniformLocation(id, "voxymapFocusMode"),
+               dev.aell.voxymapaddon.client.compat.Gx.glGetUniformLocation(id, "voxymapFocusPlayer"),
+               dev.aell.voxymapaddon.client.compat.Gx.glGetUniformLocation(id, "voxymapFocusCamera"),
+               dev.aell.voxymapaddon.client.compat.Gx.glGetUniformLocation(id, "voxymapFocusRadius"),
+               dev.aell.voxymapaddon.client.compat.Gx.glGetUniformLocation(id, "voxymapFocusCenter"),
+               dev.aell.voxymapaddon.client.compat.Gx.glGetUniformLocation(id, "voxymapFocusForward"),
+               dev.aell.voxymapaddon.client.compat.Gx.glGetUniformLocation(id, "voxymapFocusDepth"),
+               dev.aell.voxymapaddon.client.compat.Gx.glGetUniformLocation(id, "voxymapFocusWell"),
+               dev.aell.voxymapaddon.client.compat.Gx.glGetUniformLocation(id, "voxymapFocusCut"),
+               dev.aell.voxymapaddon.client.compat.Gx.glGetUniformLocation(id, "voxymapLampPos"),
+               dev.aell.voxymapaddon.client.compat.Gx.glGetUniformLocation(id, "voxymapLampLevel")
             );
             if (locations.enabled() < 0) {
                VoxyMapClient.LOGGER
@@ -106,7 +106,7 @@ public abstract class MDICSectionRendererMixin {
 
       // фокус: круг на экране по матрицам этого кадра (до отрисовки мира). Край собирается только в обычном конвейере Voxy
       // (с шейдерами Iris свой конвейер — там фокуса нет, иначе блоки вырезались бы без края)
-      if (VoxyShaderPatcher.isSupported() && GraphicsBackend.openGl() && this.pipeline instanceof me.cortex.voxy.client.core.NormalRenderPipeline) {
+      if (VoxyShaderPatcher.isSupported() && GraphicsBackend.rawGl() && this.pipeline instanceof me.cortex.voxy.client.core.NormalRenderPipeline) {
          FocusCompositor.begin(
             viewport.projection, viewport.modelView, viewport.cameraX, viewport.cameraY, viewport.cameraZ, viewport.width, viewport.height,
             viewport.properties.clearDepth(), viewport.properties.isZero2One()
@@ -136,9 +136,9 @@ public abstract class MDICSectionRendererMixin {
       if (FocusCompositor.inFrame()) {
          MDICSectionRendererMixin.VoxymapUniformLocations locations = voxymapaddon$locationsFor(this.terrainShader.id());
          if (locations.focusMode() >= 0) {
-            GL41C.glProgramUniform1i(this.terrainShader.id(), locations.focusMode(), FocusCompositor.MODE_OCCLUDERS);
+            dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform1i(this.terrainShader.id(), locations.focusMode(), FocusCompositor.MODE_OCCLUDERS);
             FocusCompositor.drawFront(() -> original.call(mode, type, indirect, drawcount, maxdrawcount, stride));
-            GL41C.glProgramUniform1i(this.terrainShader.id(), locations.focusMode(), FocusCompositor.MODE_HOLE);
+            dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform1i(this.terrainShader.id(), locations.focusMode(), FocusCompositor.MODE_HOLE);
          }
       }
    }
@@ -192,23 +192,23 @@ public abstract class MDICSectionRendererMixin {
    }
 
    private static void voxymapaddon$setRoofCutUniforms(Shader shader) {
-      if (VoxyShaderPatcher.isSupported() && GraphicsBackend.openGl()) {
+      if (VoxyShaderPatcher.isSupported() && GraphicsBackend.rawGl()) {
          MDICSectionRendererMixin.VoxymapUniformLocations locations = voxymapaddon$locationsFor(shader.id());
          boolean enabled = NetherRoofController.isActive();
          // срез слоёв 3D-карты: всё выше плоскости отбрасывается попиксельно
          boolean layers = dev.aell.voxymapaddon.client.map.MapLayers.active();
          if (locations.layerOn() >= 0) {
-            GL41C.glProgramUniform1i(shader.id(), locations.layerOn(), layers ? 1 : 0);
+            dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform1i(shader.id(), locations.layerOn(), layers ? 1 : 0);
          }
 
          if (layers && locations.layerY() >= 0) {
-            GL41C.glProgramUniform1f(shader.id(), locations.layerY(), dev.aell.voxymapaddon.client.map.MapLayers.cutY());
+            dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform1f(shader.id(), locations.layerY(), dev.aell.voxymapaddon.client.map.MapLayers.cutY());
          }
 
          // фокус на игроке: блоки перед целью в круге вырезаются, край — FocusCompositor
          boolean focus = FocusCompositor.inFrame();
          if (locations.focusMode() >= 0) {
-            GL41C.glProgramUniform1i(shader.id(), locations.focusMode(), focus ? FocusCompositor.MODE_HOLE : FocusCompositor.MODE_OFF);
+            dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform1i(shader.id(), locations.focusMode(), focus ? FocusCompositor.MODE_HOLE : FocusCompositor.MODE_OFF);
          }
 
          if (focus) {
@@ -221,56 +221,56 @@ public abstract class MDICSectionRendererMixin {
          // фонарь у цели фокуса: и в кадре без выреза (цель вне круга, мелкий масштаб) — пока фокус действует
          boolean lamp = dev.aell.voxymapaddon.client.map.PlayerFocus.active();
          if (locations.lampLevel() >= 0) {
-            GL41C.glProgramUniform1f(shader.id(), locations.lampLevel(), lamp ? dev.aell.voxymapaddon.client.map.PlayerFocus.LAMP_LEVEL : 0.0F);
+            dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform1f(shader.id(), locations.lampLevel(), lamp ? dev.aell.voxymapaddon.client.map.PlayerFocus.LAMP_LEVEL : 0.0F);
          }
 
          if (lamp && locations.lampPos() >= 0) {
-            GL41C.glProgramUniform3f(shader.id(), locations.lampPos(), (float)dev.aell.voxymapaddon.client.map.PlayerFocus.x(),
+            dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform3f(shader.id(), locations.lampPos(), (float)dev.aell.voxymapaddon.client.map.PlayerFocus.x(),
                (float)dev.aell.voxymapaddon.client.map.PlayerFocus.y() + 1.0F, (float)dev.aell.voxymapaddon.client.map.PlayerFocus.z());
          }
 
          if (locations.enabled() >= 0) {
-            GL41C.glProgramUniform1i(shader.id(), locations.enabled(), enabled ? 1 : 0);
+            dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform1i(shader.id(), locations.enabled(), enabled ? 1 : 0);
          }
 
          if (enabled) {
             if (locations.globalCutoff() >= 0) {
-               GL41C.glProgramUniform1f(shader.id(), locations.globalCutoff(), NetherRoofState.uniformCutoff());
+               dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform1f(shader.id(), locations.globalCutoff(), NetherRoofState.uniformCutoff());
             }
 
             if (locations.apertureCenterX() >= 0) {
-               GL41C.glProgramUniform1f(shader.id(), locations.apertureCenterX(), NetherRoofState.apertureCenterX());
+               dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform1f(shader.id(), locations.apertureCenterX(), NetherRoofState.apertureCenterX());
             }
 
             if (locations.apertureCenterZ() >= 0) {
-               GL41C.glProgramUniform1f(shader.id(), locations.apertureCenterZ(), NetherRoofState.apertureCenterZ());
+               dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform1f(shader.id(), locations.apertureCenterZ(), NetherRoofState.apertureCenterZ());
             }
 
             if (locations.apertureInnerCutoff() >= 0) {
-               GL41C.glProgramUniform1f(shader.id(), locations.apertureInnerCutoff(), NetherRoofState.apertureInnerCutoff());
+               dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform1f(shader.id(), locations.apertureInnerCutoff(), NetherRoofState.apertureInnerCutoff());
             }
 
             if (locations.apertureRadius() >= 0) {
-               GL41C.glProgramUniform1f(shader.id(), locations.apertureRadius(), NetherRoofState.apertureRadius());
+               dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform1f(shader.id(), locations.apertureRadius(), NetherRoofState.apertureRadius());
             }
          }
       }
    }
 
    private static int voxymapaddon$setOreMaskUniforms(Shader shader) {
-      if (VoxyShaderPatcher.isSupported() && GraphicsBackend.openGl()) {
+      if (VoxyShaderPatcher.isSupported() && GraphicsBackend.rawGl()) {
          MDICSectionRendererMixin.VoxymapUniformLocations locations = voxymapaddon$locationsFor(shader.id());
          boolean enabled = OreMaskTexture.hasAnyMarked();
          if (locations.oreMaskEnabled() >= 0) {
-            GL41C.glProgramUniform1i(shader.id(), locations.oreMaskEnabled(), enabled ? 1 : 0);
+            dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform1i(shader.id(), locations.oreMaskEnabled(), enabled ? 1 : 0);
          }
 
          if (enabled) {
-            int previousActiveTexture = GL11C.glGetInteger(34016);
-            GL13C.glActiveTexture(34014);
-            int previousTexture = GL11C.glGetInteger(32873);
-            GL13C.glActiveTexture(previousActiveTexture);
-            GL45C.glBindTextureUnit(30, OreMaskTexture.textureId());
+            int previousActiveTexture = dev.aell.voxymapaddon.client.compat.Gx.glGetInteger(34016);
+            dev.aell.voxymapaddon.client.compat.Gx.glActiveTexture(34014);
+            int previousTexture = dev.aell.voxymapaddon.client.compat.Gx.glGetInteger(32873);
+            dev.aell.voxymapaddon.client.compat.Gx.glActiveTexture(previousActiveTexture);
+            dev.aell.voxymapaddon.client.compat.Gx.glBindTextureUnit(30, OreMaskTexture.textureId());
             return previousTexture;
          } else {
             return -1;
@@ -282,7 +282,7 @@ public abstract class MDICSectionRendererMixin {
 
    private static void voxymapaddon$restoreTexture(int previousTexture, int textureUnit) {
       if (previousTexture >= 0) {
-         GL45C.glBindTextureUnit(textureUnit, previousTexture);
+         dev.aell.voxymapaddon.client.compat.Gx.glBindTextureUnit(textureUnit, previousTexture);
       }
    }
 

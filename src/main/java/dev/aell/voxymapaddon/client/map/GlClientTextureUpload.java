@@ -20,14 +20,14 @@ final class GlClientTextureUpload {
       try {
          // другой мод мог оставить строку/смещение/выравнивание — без сброса загрузка искажается
          for (int i = 0; i < UNPACK_PARAMETERS.length; i++) {
-            previousUnpack[i] = GL11C.glGetInteger(UNPACK_PARAMETERS[i]);
-            GL11C.glPixelStorei(UNPACK_PARAMETERS[i], TIGHT_UNPACK_VALUES[i]);
+            previousUnpack[i] = dev.aell.voxymapaddon.client.compat.Gx.glGetInteger(UNPACK_PARAMETERS[i]);
+            dev.aell.voxymapaddon.client.compat.Gx.glPixelStorei(UNPACK_PARAMETERS[i], TIGHT_UNPACK_VALUES[i]);
          }
 
-         GL45C.glTextureSubImage2D(texture, 0, x, y, width, height, 6403, 5121, pixels);
+         dev.aell.voxymapaddon.client.compat.Gx.glTextureSubImage2D(texture, 0, x, y, width, height, 6403, 5121, pixels);
       } finally {
          for (int i = 0; i < UNPACK_PARAMETERS.length; i++) {
-            GL11C.glPixelStorei(UNPACK_PARAMETERS[i], previousUnpack[i]);
+            dev.aell.voxymapaddon.client.compat.Gx.glPixelStorei(UNPACK_PARAMETERS[i], previousUnpack[i]);
          }
 
          restorePixelUnpackBuffer(previousBuffer);
@@ -35,9 +35,9 @@ final class GlClientTextureUpload {
    }
 
    private static int beginClientMemoryUpload() {
-      int previous = GL11C.glGetInteger(35055);
+      int previous = dev.aell.voxymapaddon.client.compat.Gx.glGetInteger(35055);
       if (previous != 0) {
-         GL15C.glBindBuffer(35052, 0);
+         dev.aell.voxymapaddon.client.compat.Gx.glBindBuffer(35052, 0);
       }
 
       return previous;
@@ -45,7 +45,7 @@ final class GlClientTextureUpload {
 
    private static void restorePixelUnpackBuffer(int previous) {
       if (previous != 0) {
-         GL15C.glBindBuffer(35052, previous);
+         dev.aell.voxymapaddon.client.compat.Gx.glBindBuffer(35052, previous);
       }
    }
 }

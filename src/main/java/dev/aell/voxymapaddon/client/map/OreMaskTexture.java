@@ -15,12 +15,12 @@ public final class OreMaskTexture {
 
    private static void ensureCreated() {
       if (textureId == 0) {
-         textureId = GL45C.glCreateTextures(3553);
-         GL45C.glTextureStorage2D(textureId, 1, 33321, 256, 256);
-         GL45C.glTextureParameteri(textureId, 10241, 9728);
-         GL45C.glTextureParameteri(textureId, 10240, 9728);
-         GL45C.glTextureParameteri(textureId, 10242, 33071);
-         GL45C.glTextureParameteri(textureId, 10243, 33071);
+         textureId = dev.aell.voxymapaddon.client.compat.Gx.glCreateTextures(3553);
+         dev.aell.voxymapaddon.client.compat.Gx.glTextureStorage2D(textureId, 1, 33321, 256, 256);
+         dev.aell.voxymapaddon.client.compat.Gx.glTextureParameteri(textureId, 10241, 9728);
+         dev.aell.voxymapaddon.client.compat.Gx.glTextureParameteri(textureId, 10240, 9728);
+         dev.aell.voxymapaddon.client.compat.Gx.glTextureParameteri(textureId, 10242, 33071);
+         dev.aell.voxymapaddon.client.compat.Gx.glTextureParameteri(textureId, 10243, 33071);
          clearPixels();
       }
    }

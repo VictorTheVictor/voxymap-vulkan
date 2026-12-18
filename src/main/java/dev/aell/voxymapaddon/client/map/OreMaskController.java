@@ -43,7 +43,7 @@ public final class OreMaskController {
    }
 
    public static void tick(Minecraft minecraft) {
-      if (minecraft != null && minecraft.level != null && MODEL_SERVICE_FIELD != null && GraphicsBackend.openGl()) {
+      if (minecraft != null && minecraft.level != null && MODEL_SERVICE_FIELD != null && GraphicsBackend.rawGl()) {
          WorldIdentifier worldId = WorldIdentifier.of(minecraft.level);
          if (worldId != null) {
             WorldEngine engine = liveEngine(worldId);

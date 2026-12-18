@@ -8,8 +8,9 @@ This branch (`claude/mc26.4-vulkan`) ports **1.0.2** to **Minecraft 26.4.1** (Fa
 [voxy-vulkan](https://github.com/VictorTheVictor/voxy-vulkan) fork of Voxy (branch `claude/mc26.4-vulkan`).
 Branches: `main` (26.3), `claude/mc26.4-vulkan` (26.4.1). Release notes: [CHANGELOG.md](CHANGELOG.md).
 
-On the Vulkan backend the 2D map, minimap and 3D map work; the ore mask, the Nether roof cut in Voxy
-shaders, the focus edge and the 3D window map use raw OpenGL and stay off (they work on the OpenGL backend).
+Everything works on both the OpenGL and the Vulkan backend. The ore mask, the Nether roof cut, the focus edge
+and the 3D window map draw with raw GL; on Vulkan those calls run on the voxy-vulkan fork's GL emulation
+(commit 05eb43e or newer). With another Voxy build they stay off on Vulkan.
 
 ## Building
 

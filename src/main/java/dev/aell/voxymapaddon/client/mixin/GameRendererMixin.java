@@ -35,10 +35,12 @@ public abstract class GameRendererMixin {
 
       try {
          com.mojang.blaze3d.pipeline.RenderTarget target = net.minecraft.client.Minecraft.getInstance().gameRenderer.mainRenderTarget();
-         if (target.getColorTextureView() instanceof com.mojang.renderpearl.backend.opengl.GlTextureView view) {
-            dev.aell.voxymapaddon.client.map.FocusCompositor.composite(view.glId(), target.width, target.height);
-         } else {
-            dev.aell.voxymapaddon.client.map.FocusCompositor.cancel();
+         try {
+            dev.aell.voxymapaddon.client.map.FocusCompositor.composite(
+               dev.aell.voxymapaddon.client.compat.Gx.textureName(target.getColorTextureView()), target.width, target.height
+            );
+         } finally {
+            dev.aell.voxymapaddon.client.compat.Gx.endVulkanWork();
          }
       } catch (RuntimeException | LinkageError e) {
          dev.aell.voxymapaddon.client.map.FocusCompositor.cancel();

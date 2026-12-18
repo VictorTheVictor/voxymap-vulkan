@@ -32,7 +32,7 @@ final class SettingsValues {
    static String diagnosticsKey() {
       if (!dev.aell.voxymapaddon.client.map.VoxyPresence.voxy()) {
          return "screen.voxymapaddon.diagnostics.no_voxy";
-      } else if (!GraphicsBackend.openGl()) {
+      } else if (!GraphicsBackend.rawGl()) {
          return "screen.voxymapaddon.diagnostics.vulkan";
       } else if (!VoxyShaderPatcher.isSupported()) {
          return "screen.voxymapaddon.diagnostics.shader_unsupported";

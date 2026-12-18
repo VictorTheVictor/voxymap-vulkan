@@ -274,8 +274,8 @@ public final class FocusCompositor {
       well = radius * hole * blocksPerPixel / down;
       try {
          ensureTargets(w, h);
-         GL45C.glClearNamedFramebufferfv(frontFbo, GL11C.GL_COLOR, 0, new float[]{0.0F, 0.0F, 0.0F, 0.0F});
-         GL45C.glClearNamedFramebufferfi(frontFbo, GL30C.GL_DEPTH_STENCIL, 0, clearDepth, 0);
+         dev.aell.voxymapaddon.client.compat.Gx.glClearNamedFramebufferfv(frontFbo, GL11C.GL_COLOR, 0, new float[]{0.0F, 0.0F, 0.0F, 0.0F});
+         dev.aell.voxymapaddon.client.compat.Gx.glClearNamedFramebufferfi(frontFbo, GL30C.GL_DEPTH_STENCIL, 0, clearDepth, 0);
       } catch (RuntimeException e) {
          fail(e);
          return false;
@@ -318,36 +318,36 @@ public final class FocusCompositor {
    /** Параметры выреза для шейдера Voxy (режим ставит вызывающий). */
    public static void upload(int program, int centerLoc, int radiusLoc, int targetLoc, int cameraLoc, int forwardLoc, int depthLoc, int wellLoc, int cutLoc) {
       if (cutLoc >= 0) {
-         GL41C.glProgramUniform1f(program, cutLoc, cut);
+         dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform1f(program, cutLoc, cut);
       }
 
       if (centerLoc >= 0) {
-         GL41C.glProgramUniform2f(program, centerLoc, centerX, centerY);
+         dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform2f(program, centerLoc, centerX, centerY);
       }
 
       if (radiusLoc >= 0) {
-         GL41C.glProgramUniform1f(program, radiusLoc, radius * hole);
+         dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform1f(program, radiusLoc, radius * hole);
       }
 
       if (targetLoc >= 0) {
-         GL41C.glProgramUniform3f(program, targetLoc, target[0], target[1], target[2]);
+         dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform3f(program, targetLoc, target[0], target[1], target[2]);
       }
 
       if (cameraLoc >= 0) {
-         GL41C.glProgramUniform3f(program, cameraLoc, camera[0], camera[1], camera[2]);
+         dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform3f(program, cameraLoc, camera[0], camera[1], camera[2]);
       }
 
       if (forwardLoc >= 0) {
-         GL41C.glProgramUniform3f(program, forwardLoc, forward[0], forward[1], forward[2]);
+         dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform3f(program, forwardLoc, forward[0], forward[1], forward[2]);
       }
 
       if (depthLoc >= 0) {
-         GL41C.glProgramUniform1f(program, depthLoc, depth);
+         dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform1f(program, depthLoc, depth);
       }
 
       if (wellLoc >= 0) {
          // конус «камера → цель»: у самой цели вырез coneBase блоков (вблизи шире), к камере шире (за целью и под ней — ничего)
-         GL41C.glProgramUniform2f(program, wellLoc, CONE_SLOPE, coneBase);
+         dev.aell.voxymapaddon.client.compat.Gx.glProgramUniform2f(program, wellLoc, CONE_SLOPE, coneBase);
       }
    }
 
@@ -356,21 +356,21 @@ public final class FocusCompositor {
     * отрисовки уже привязано; меняется только буфер кадра (трафарет Voxy копируется в свой буфер раз за кадр).
     */
    public static void drawFront(Runnable draw) {
-      int previous = GL11C.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING);
+      int previous = dev.aell.voxymapaddon.client.compat.Gx.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING);
       if (!stencilCopied) {
          // трафарет Voxy (где уже есть геометрия игры, Voxy не рисует) — в свой буфер: слой «спереди» подчиняется ему же
          stencilCopied = true;
-         boolean scissor = GL11C.glIsEnabled(GL11C.GL_SCISSOR_TEST);
-         GL11C.glDisable(GL11C.GL_SCISSOR_TEST);
-         GL45C.glBlitNamedFramebuffer(previous, frontFbo, 0, 0, width, height, 0, 0, width, height, GL11C.GL_STENCIL_BUFFER_BIT, GL11C.GL_NEAREST);
+         boolean scissor = dev.aell.voxymapaddon.client.compat.Gx.glIsEnabled(GL11C.GL_SCISSOR_TEST);
+         dev.aell.voxymapaddon.client.compat.Gx.glDisable(GL11C.GL_SCISSOR_TEST);
+         dev.aell.voxymapaddon.client.compat.Gx.glBlitNamedFramebuffer(previous, frontFbo, 0, 0, width, height, 0, 0, width, height, GL11C.GL_STENCIL_BUFFER_BIT, GL11C.GL_NEAREST);
          toggle(GL11C.GL_SCISSOR_TEST, scissor);
       }
 
-      GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, frontFbo);
+      dev.aell.voxymapaddon.client.compat.Gx.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, frontFbo);
       try {
          draw.run();
       } finally {
-         GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, previous);
+         dev.aell.voxymapaddon.client.compat.Gx.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, previous);
       }
    }
 
@@ -381,19 +381,19 @@ public final class FocusCompositor {
       }
 
       withState(() -> {
-         GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, voxyCopyFbo);
-         GL20C.glUseProgram(copyProgram);
-         GL45C.glBindTextureUnit(0, voxyColourTex);
-         GL11C.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
-         GL45C.glNamedFramebufferTexture(outFbo, GL30C.GL_COLOR_ATTACHMENT0, voxyColourTex, 0);
-         GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, outFbo);
-         GL20C.glUseProgram(mixProgram);
-         GL45C.glBindTextureUnit(0, voxyCopyTex);
-         GL45C.glBindTextureUnit(1, frontTex);
-         GL20C.glUniform2f(0, centerX, centerY);
-         GL20C.glUniform3f(1, radius * inner, radius * hole, radius);
-         GL20C.glUniform1i(10, System.getProperty("voxymap.noGapFill") == null ? 1 : 0);
-         GL11C.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
+         dev.aell.voxymapaddon.client.compat.Gx.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, voxyCopyFbo);
+         dev.aell.voxymapaddon.client.compat.Gx.glUseProgram(copyProgram);
+         dev.aell.voxymapaddon.client.compat.Gx.glBindTextureUnit(0, voxyColourTex);
+         dev.aell.voxymapaddon.client.compat.Gx.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
+         dev.aell.voxymapaddon.client.compat.Gx.glNamedFramebufferTexture(outFbo, GL30C.GL_COLOR_ATTACHMENT0, voxyColourTex, 0);
+         dev.aell.voxymapaddon.client.compat.Gx.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, outFbo);
+         dev.aell.voxymapaddon.client.compat.Gx.glUseProgram(mixProgram);
+         dev.aell.voxymapaddon.client.compat.Gx.glBindTextureUnit(0, voxyCopyTex);
+         dev.aell.voxymapaddon.client.compat.Gx.glBindTextureUnit(1, frontTex);
+         dev.aell.voxymapaddon.client.compat.Gx.glUniform2f(0, centerX, centerY);
+         dev.aell.voxymapaddon.client.compat.Gx.glUniform3f(1, radius * inner, radius * hole, radius);
+         dev.aell.voxymapaddon.client.compat.Gx.glUniform1i(10, System.getProperty("voxymap.noGapFill") == null ? 1 : 0);
+         dev.aell.voxymapaddon.client.compat.Gx.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
       });
    }
 
@@ -411,83 +411,83 @@ public final class FocusCompositor {
 
       composites++;
       withState(() -> {
-         GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, frameFbo);
-         GL20C.glUseProgram(captureProgram);
-         GL45C.glBindTextureUnit(0, colourTex);
-         GL11C.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
-         GL45C.glGenerateTextureMipmap(frameTex);
-         GL45C.glNamedFramebufferTexture(outFbo, GL30C.GL_COLOR_ATTACHMENT0, colourTex, 0);
-         GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, outFbo);
+         dev.aell.voxymapaddon.client.compat.Gx.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, frameFbo);
+         dev.aell.voxymapaddon.client.compat.Gx.glUseProgram(captureProgram);
+         dev.aell.voxymapaddon.client.compat.Gx.glBindTextureUnit(0, colourTex);
+         dev.aell.voxymapaddon.client.compat.Gx.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
+         dev.aell.voxymapaddon.client.compat.Gx.glGenerateTextureMipmap(frameTex);
+         dev.aell.voxymapaddon.client.compat.Gx.glNamedFramebufferTexture(outFbo, GL30C.GL_COLOR_ATTACHMENT0, colourTex, 0);
+         dev.aell.voxymapaddon.client.compat.Gx.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, outFbo);
          // альфу кадра не трогаем
-         GL11C.glColorMask(true, true, true, false);
-         GL20C.glUseProgram(blurProgram);
-         GL45C.glBindTextureUnit(0, frameTex);
-         GL20C.glUniform2f(0, centerX, centerY);
-         GL20C.glUniform3f(1, radius * inner, radius * hole, radius);
-         GL20C.glUniform2f(2, width, height);
-         GL20C.glUniform1f(4, Math.max(1.5F, Math.min(7.0F, radius * 0.03F)));
-         GL20C.glUniform1f(5, fish);
-         GL11C.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
+         dev.aell.voxymapaddon.client.compat.Gx.glColorMask(true, true, true, false);
+         dev.aell.voxymapaddon.client.compat.Gx.glUseProgram(blurProgram);
+         dev.aell.voxymapaddon.client.compat.Gx.glBindTextureUnit(0, frameTex);
+         dev.aell.voxymapaddon.client.compat.Gx.glUniform2f(0, centerX, centerY);
+         dev.aell.voxymapaddon.client.compat.Gx.glUniform3f(1, radius * inner, radius * hole, radius);
+         dev.aell.voxymapaddon.client.compat.Gx.glUniform2f(2, width, height);
+         dev.aell.voxymapaddon.client.compat.Gx.glUniform1f(4, Math.max(1.5F, Math.min(7.0F, radius * 0.03F)));
+         dev.aell.voxymapaddon.client.compat.Gx.glUniform1f(5, fish);
+         dev.aell.voxymapaddon.client.compat.Gx.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
       });
    }
 
    /** Полноэкранные проходы с сохранением и возвратом всего состояния GL, которое они меняют. */
    private static void withState(Runnable passes) {
-      int prevProgram = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM);
-      int prevVao = GL11C.glGetInteger(GL30C.GL_VERTEX_ARRAY_BINDING);
-      int prevDraw = GL11C.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING);
-      int prevRead = GL11C.glGetInteger(GL30C.GL_READ_FRAMEBUFFER_BINDING);
+      int prevProgram = dev.aell.voxymapaddon.client.compat.Gx.glGetInteger(GL20C.GL_CURRENT_PROGRAM);
+      int prevVao = dev.aell.voxymapaddon.client.compat.Gx.glGetInteger(GL30C.GL_VERTEX_ARRAY_BINDING);
+      int prevDraw = dev.aell.voxymapaddon.client.compat.Gx.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING);
+      int prevRead = dev.aell.voxymapaddon.client.compat.Gx.glGetInteger(GL30C.GL_READ_FRAMEBUFFER_BINDING);
       int[] viewport = new int[4];
-      GL11C.glGetIntegerv(GL11C.GL_VIEWPORT, viewport);
-      boolean blend = GL11C.glIsEnabled(GL11C.GL_BLEND);
-      boolean depthTest = GL11C.glIsEnabled(GL11C.GL_DEPTH_TEST);
-      boolean stencil = GL11C.glIsEnabled(GL11C.GL_STENCIL_TEST);
-      boolean cull = GL11C.glIsEnabled(GL11C.GL_CULL_FACE);
-      boolean scissor = GL11C.glIsEnabled(GL11C.GL_SCISSOR_TEST);
-      int prevActive = GL11C.glGetInteger(GL13C.GL_ACTIVE_TEXTURE);
+      dev.aell.voxymapaddon.client.compat.Gx.glGetIntegerv(GL11C.GL_VIEWPORT, viewport);
+      boolean blend = dev.aell.voxymapaddon.client.compat.Gx.glIsEnabled(GL11C.GL_BLEND);
+      boolean depthTest = dev.aell.voxymapaddon.client.compat.Gx.glIsEnabled(GL11C.GL_DEPTH_TEST);
+      boolean stencil = dev.aell.voxymapaddon.client.compat.Gx.glIsEnabled(GL11C.GL_STENCIL_TEST);
+      boolean cull = dev.aell.voxymapaddon.client.compat.Gx.glIsEnabled(GL11C.GL_CULL_FACE);
+      boolean scissor = dev.aell.voxymapaddon.client.compat.Gx.glIsEnabled(GL11C.GL_SCISSOR_TEST);
+      int prevActive = dev.aell.voxymapaddon.client.compat.Gx.glGetInteger(GL13C.GL_ACTIVE_TEXTURE);
       int[] prevTex = new int[3];
       int[] prevSampler = new int[3];
       for (int unit = 0; unit < 3; unit++) {
-         GL13C.glActiveTexture(GL13C.GL_TEXTURE0 + unit);
-         prevTex[unit] = GL11C.glGetInteger(GL11C.GL_TEXTURE_BINDING_2D);
-         prevSampler[unit] = GL11C.glGetInteger(GL33C.GL_SAMPLER_BINDING);
+         dev.aell.voxymapaddon.client.compat.Gx.glActiveTexture(GL13C.GL_TEXTURE0 + unit);
+         prevTex[unit] = dev.aell.voxymapaddon.client.compat.Gx.glGetInteger(GL11C.GL_TEXTURE_BINDING_2D);
+         prevSampler[unit] = dev.aell.voxymapaddon.client.compat.Gx.glGetInteger(GL33C.GL_SAMPLER_BINDING);
       }
 
       byte[] maskBytes = new byte[]{1, 1, 1, 1};
       try (org.lwjgl.system.MemoryStack stack = org.lwjgl.system.MemoryStack.stackPush()) {
          java.nio.ByteBuffer buf = stack.malloc(4);
-         GL11C.glGetBooleanv(GL11C.GL_COLOR_WRITEMASK, buf);
+         dev.aell.voxymapaddon.client.compat.Gx.glGetBooleanv(GL11C.GL_COLOR_WRITEMASK, buf);
          buf.get(maskBytes);
       }
 
       try {
-         GL11C.glDisable(GL11C.GL_BLEND);
-         GL11C.glDisable(GL11C.GL_DEPTH_TEST);
-         GL11C.glDisable(GL11C.GL_STENCIL_TEST);
-         GL11C.glDisable(GL11C.GL_CULL_FACE);
-         GL11C.glDisable(GL11C.GL_SCISSOR_TEST);
-         GL11C.glColorMask(true, true, true, true);
-         GL11C.glViewport(0, 0, width, height);
-         GL30C.glBindVertexArray(vao);
-         GL33C.glBindSampler(0, 0);
-         GL33C.glBindSampler(1, 0);
+         dev.aell.voxymapaddon.client.compat.Gx.glDisable(GL11C.GL_BLEND);
+         dev.aell.voxymapaddon.client.compat.Gx.glDisable(GL11C.GL_DEPTH_TEST);
+         dev.aell.voxymapaddon.client.compat.Gx.glDisable(GL11C.GL_STENCIL_TEST);
+         dev.aell.voxymapaddon.client.compat.Gx.glDisable(GL11C.GL_CULL_FACE);
+         dev.aell.voxymapaddon.client.compat.Gx.glDisable(GL11C.GL_SCISSOR_TEST);
+         dev.aell.voxymapaddon.client.compat.Gx.glColorMask(true, true, true, true);
+         dev.aell.voxymapaddon.client.compat.Gx.glViewport(0, 0, width, height);
+         dev.aell.voxymapaddon.client.compat.Gx.glBindVertexArray(vao);
+         dev.aell.voxymapaddon.client.compat.Gx.glBindSampler(0, 0);
+         dev.aell.voxymapaddon.client.compat.Gx.glBindSampler(1, 0);
          passes.run();
       } catch (RuntimeException e) {
          fail(e);
       } finally {
-         GL20C.glUseProgram(prevProgram);
-         GL30C.glBindVertexArray(prevVao);
-         GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, prevDraw);
-         GL30C.glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, prevRead);
-         GL11C.glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+         dev.aell.voxymapaddon.client.compat.Gx.glUseProgram(prevProgram);
+         dev.aell.voxymapaddon.client.compat.Gx.glBindVertexArray(prevVao);
+         dev.aell.voxymapaddon.client.compat.Gx.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, prevDraw);
+         dev.aell.voxymapaddon.client.compat.Gx.glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, prevRead);
+         dev.aell.voxymapaddon.client.compat.Gx.glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
          for (int unit = 0; unit < 3; unit++) {
-            GL13C.glActiveTexture(GL13C.GL_TEXTURE0 + unit);
-            GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, prevTex[unit]);
-            GL33C.glBindSampler(unit, prevSampler[unit]);
+            dev.aell.voxymapaddon.client.compat.Gx.glActiveTexture(GL13C.GL_TEXTURE0 + unit);
+            dev.aell.voxymapaddon.client.compat.Gx.glBindTexture(GL11C.GL_TEXTURE_2D, prevTex[unit]);
+            dev.aell.voxymapaddon.client.compat.Gx.glBindSampler(unit, prevSampler[unit]);
          }
 
-         GL13C.glActiveTexture(prevActive);
-         GL11C.glColorMask(maskBytes[0] != 0, maskBytes[1] != 0, maskBytes[2] != 0, maskBytes[3] != 0);
+         dev.aell.voxymapaddon.client.compat.Gx.glActiveTexture(prevActive);
+         dev.aell.voxymapaddon.client.compat.Gx.glColorMask(maskBytes[0] != 0, maskBytes[1] != 0, maskBytes[2] != 0, maskBytes[3] != 0);
          toggle(GL11C.GL_BLEND, blend);
          toggle(GL11C.GL_DEPTH_TEST, depthTest);
          toggle(GL11C.GL_STENCIL_TEST, stencil);
@@ -498,9 +498,9 @@ public final class FocusCompositor {
 
    private static void toggle(int cap, boolean on) {
       if (on) {
-         GL11C.glEnable(cap);
+         dev.aell.voxymapaddon.client.compat.Gx.glEnable(cap);
       } else {
-         GL11C.glDisable(cap);
+         dev.aell.voxymapaddon.client.compat.Gx.glDisable(cap);
       }
    }
 
@@ -510,11 +510,11 @@ public final class FocusCompositor {
          mixProgram = program(VOXY_MIX);
          captureProgram = program(CAPTURE);
          blurProgram = program(BLUR);
-         vao = GL45C.glCreateVertexArrays();
-         frontFbo = GL45C.glCreateFramebuffers();
-         frameFbo = GL45C.glCreateFramebuffers();
-         voxyCopyFbo = GL45C.glCreateFramebuffers();
-         outFbo = GL45C.glCreateFramebuffers();
+         vao = dev.aell.voxymapaddon.client.compat.Gx.glCreateVertexArrays();
+         frontFbo = dev.aell.voxymapaddon.client.compat.Gx.glCreateFramebuffers();
+         frameFbo = dev.aell.voxymapaddon.client.compat.Gx.glCreateFramebuffers();
+         voxyCopyFbo = dev.aell.voxymapaddon.client.compat.Gx.glCreateFramebuffers();
+         outFbo = dev.aell.voxymapaddon.client.compat.Gx.glCreateFramebuffers();
       }
 
       if (w == width && h == height && frameTex != 0) {
@@ -522,10 +522,10 @@ public final class FocusCompositor {
       }
 
       if (frameTex != 0) {
-         GL11C.glDeleteTextures(frameTex);
-         GL11C.glDeleteTextures(voxyCopyTex);
-         GL11C.glDeleteTextures(frontTex);
-         GL30C.glDeleteRenderbuffers(frontDepth);
+         dev.aell.voxymapaddon.client.compat.Gx.glDeleteTextures(frameTex);
+         dev.aell.voxymapaddon.client.compat.Gx.glDeleteTextures(voxyCopyTex);
+         dev.aell.voxymapaddon.client.compat.Gx.glDeleteTextures(frontTex);
+         dev.aell.voxymapaddon.client.compat.Gx.glDeleteRenderbuffers(frontDepth);
       }
 
       width = w;
@@ -533,50 +533,50 @@ public final class FocusCompositor {
       frameTex = texture(w, h, 32 - Integer.numberOfLeadingZeros(Math.max(w, h)));
       voxyCopyTex = texture(w, h, 1);
       frontTex = texture(w, h, 1);
-      frontDepth = GL45C.glCreateRenderbuffers();
-      GL45C.glNamedRenderbufferStorage(frontDepth, GL30C.GL_DEPTH24_STENCIL8, w, h);
-      GL45C.glNamedFramebufferTexture(frontFbo, GL30C.GL_COLOR_ATTACHMENT0, frontTex, 0);
-      GL45C.glNamedFramebufferRenderbuffer(frontFbo, GL30C.GL_DEPTH_STENCIL_ATTACHMENT, GL30C.GL_RENDERBUFFER, frontDepth);
-      GL45C.glNamedFramebufferTexture(frameFbo, GL30C.GL_COLOR_ATTACHMENT0, frameTex, 0);
-      GL45C.glNamedFramebufferTexture(voxyCopyFbo, GL30C.GL_COLOR_ATTACHMENT0, voxyCopyTex, 0);
-      int status = GL45C.glCheckNamedFramebufferStatus(frontFbo, GL30C.GL_FRAMEBUFFER);
+      frontDepth = dev.aell.voxymapaddon.client.compat.Gx.glCreateRenderbuffers();
+      dev.aell.voxymapaddon.client.compat.Gx.glNamedRenderbufferStorage(frontDepth, GL30C.GL_DEPTH24_STENCIL8, w, h);
+      dev.aell.voxymapaddon.client.compat.Gx.glNamedFramebufferTexture(frontFbo, GL30C.GL_COLOR_ATTACHMENT0, frontTex, 0);
+      dev.aell.voxymapaddon.client.compat.Gx.glNamedFramebufferRenderbuffer(frontFbo, GL30C.GL_DEPTH_STENCIL_ATTACHMENT, GL30C.GL_RENDERBUFFER, frontDepth);
+      dev.aell.voxymapaddon.client.compat.Gx.glNamedFramebufferTexture(frameFbo, GL30C.GL_COLOR_ATTACHMENT0, frameTex, 0);
+      dev.aell.voxymapaddon.client.compat.Gx.glNamedFramebufferTexture(voxyCopyFbo, GL30C.GL_COLOR_ATTACHMENT0, voxyCopyTex, 0);
+      int status = dev.aell.voxymapaddon.client.compat.Gx.glCheckNamedFramebufferStatus(frontFbo, GL30C.GL_FRAMEBUFFER);
       if (status != GL30C.GL_FRAMEBUFFER_COMPLETE) {
          throw new IllegalStateException("focus framebuffer incomplete: " + status);
       }
    }
 
    private static int texture(int w, int h, int levels) {
-      int tex = GL45C.glCreateTextures(GL11C.GL_TEXTURE_2D);
-      GL45C.glTextureStorage2D(tex, levels, GL11C.GL_RGBA8, w, h);
-      GL45C.glTextureParameteri(tex, GL11C.GL_TEXTURE_MIN_FILTER, levels > 1 ? GL11C.GL_LINEAR_MIPMAP_LINEAR : GL11C.GL_LINEAR);
-      GL45C.glTextureParameteri(tex, GL11C.GL_TEXTURE_MAG_FILTER, GL11C.GL_LINEAR);
-      GL45C.glTextureParameteri(tex, GL11C.GL_TEXTURE_WRAP_S, GL13C.GL_CLAMP_TO_EDGE);
-      GL45C.glTextureParameteri(tex, GL11C.GL_TEXTURE_WRAP_T, GL13C.GL_CLAMP_TO_EDGE);
+      int tex = dev.aell.voxymapaddon.client.compat.Gx.glCreateTextures(GL11C.GL_TEXTURE_2D);
+      dev.aell.voxymapaddon.client.compat.Gx.glTextureStorage2D(tex, levels, GL11C.GL_RGBA8, w, h);
+      dev.aell.voxymapaddon.client.compat.Gx.glTextureParameteri(tex, GL11C.GL_TEXTURE_MIN_FILTER, levels > 1 ? GL11C.GL_LINEAR_MIPMAP_LINEAR : GL11C.GL_LINEAR);
+      dev.aell.voxymapaddon.client.compat.Gx.glTextureParameteri(tex, GL11C.GL_TEXTURE_MAG_FILTER, GL11C.GL_LINEAR);
+      dev.aell.voxymapaddon.client.compat.Gx.glTextureParameteri(tex, GL11C.GL_TEXTURE_WRAP_S, GL13C.GL_CLAMP_TO_EDGE);
+      dev.aell.voxymapaddon.client.compat.Gx.glTextureParameteri(tex, GL11C.GL_TEXTURE_WRAP_T, GL13C.GL_CLAMP_TO_EDGE);
       return tex;
    }
 
    private static int program(String fragment) {
       int vs = shader(GL20C.GL_VERTEX_SHADER, VERTEX);
       int fs = shader(GL20C.GL_FRAGMENT_SHADER, fragment);
-      int p = GL20C.glCreateProgram();
-      GL20C.glAttachShader(p, vs);
-      GL20C.glAttachShader(p, fs);
-      GL20C.glLinkProgram(p);
-      GL20C.glDeleteShader(vs);
-      GL20C.glDeleteShader(fs);
-      if (GL20C.glGetProgrami(p, GL20C.GL_LINK_STATUS) == 0) {
-         throw new IllegalStateException("focus shader link: " + GL20C.glGetProgramInfoLog(p));
+      int p = dev.aell.voxymapaddon.client.compat.Gx.glCreateProgram();
+      dev.aell.voxymapaddon.client.compat.Gx.glAttachShader(p, vs);
+      dev.aell.voxymapaddon.client.compat.Gx.glAttachShader(p, fs);
+      dev.aell.voxymapaddon.client.compat.Gx.glLinkProgram(p);
+      dev.aell.voxymapaddon.client.compat.Gx.glDeleteShader(vs);
+      dev.aell.voxymapaddon.client.compat.Gx.glDeleteShader(fs);
+      if (dev.aell.voxymapaddon.client.compat.Gx.glGetProgrami(p, GL20C.GL_LINK_STATUS) == 0) {
+         throw new IllegalStateException("focus shader link: " + dev.aell.voxymapaddon.client.compat.Gx.glGetProgramInfoLog(p));
       }
 
       return p;
    }
 
    private static int shader(int type, String source) {
-      int s = GL20C.glCreateShader(type);
-      GL20C.glShaderSource(s, source);
-      GL20C.glCompileShader(s);
-      if (GL20C.glGetShaderi(s, GL20C.GL_COMPILE_STATUS) == 0) {
-         throw new IllegalStateException("focus shader compile: " + GL20C.glGetShaderInfoLog(s));
+      int s = dev.aell.voxymapaddon.client.compat.Gx.glCreateShader(type);
+      dev.aell.voxymapaddon.client.compat.Gx.glShaderSource(s, source);
+      dev.aell.voxymapaddon.client.compat.Gx.glCompileShader(s);
+      if (dev.aell.voxymapaddon.client.compat.Gx.glGetShaderi(s, GL20C.GL_COMPILE_STATUS) == 0) {
+         throw new IllegalStateException("focus shader compile: " + dev.aell.voxymapaddon.client.compat.Gx.glGetShaderInfoLog(s));
       }
 
       return s;
