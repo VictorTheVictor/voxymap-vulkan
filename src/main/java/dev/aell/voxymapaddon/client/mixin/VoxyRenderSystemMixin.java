@@ -25,7 +25,21 @@ public abstract class VoxyRenderSystemMixin {
       require = 0
    )
    private boolean voxymapaddon$keepLoadCentreOnPlayer(RenderDistanceTracker tracker, double x, double z, Operation<Boolean> original) {
-      return WindowMapRenderer.rendering() ? false : (Boolean)original.call(new Object[]{tracker, x, z});
+      if (WindowMapRenderer.rendering()) {
+         return false;
+      }
+
+      // The full 3D map moves Voxy's camera 1-8 km away from the point it looks at. Voxy centres its loaded ring on
+      // that camera, so terrain showed only in a strip near the camera and the ring around the player unloaded
+      // (to be rebuilt when the map closed). While the map is open, the ring stays centred on the player.
+      if (VoxyMapCameraController.isActive()) {
+         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+         if (mc.player != null) {
+            return (Boolean)original.call(new Object[]{tracker, mc.player.getX(), mc.player.getZ()});
+         }
+      }
+
+      return (Boolean)original.call(new Object[]{tracker, x, z});
    }
 
    /** Вне 3D-карты Voxy ничего не выводит и обновляет картинку лишь раз в несколько кадров (держит её свежей для карты). */

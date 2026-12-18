@@ -44,7 +44,8 @@ public final class VoxyMapCameraController {
       float pitchDegrees = dev.aell.voxymapaddon.client.compat.Clamp.clamp((float)(18.0 + pitchControl * 42.0), 18.0F, 72.0F);
       float yawDegrees = (float)Math.toDegrees(yawRadians);
       // в фокусе можно подойти к игроку почти вплотную: угол обзора сужается до 0.1° (обычно не уже 1.5°)
-      float minFov = closeUp ? 0.1F : 1.5F;
+      // (was 1.5° outside focus, which stopped the zoom at ~22 blocks across while the scale kept shrinking to 2 m)
+      float minFov = 0.1F;
       double desiredRange = dev.aell.voxymapaddon.client.compat.Clamp.clamp(blocksPerPixel * 210.0, closeUp ? 0.5 : 6.0, 8192.0);
       double range;
       float poseFov;

@@ -42,6 +42,7 @@
     "VoxyNormalPipelineFocusMixin",
     "VoxyNormalPipelineFogMixin",
     "VoxyNodeManagerMixin",
+    "VoxyTraversalDistanceMixin",
     "VoxyRenderSystemMixin",
     "VoxyViewportSelectorMixin",
     "VoxyShaderLoaderMixin",
