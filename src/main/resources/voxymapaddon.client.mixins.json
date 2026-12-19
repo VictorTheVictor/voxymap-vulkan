@@ -43,6 +43,7 @@
     "VoxyNormalPipelineFogMixin",
     "VoxyNodeManagerMixin",
     "VoxyTraversalDistanceMixin",
+    "SeedGenViewMixin",
     "VoxyRenderSystemMixin",
     "VoxyViewportSelectorMixin",
     "VoxyShaderLoaderMixin",

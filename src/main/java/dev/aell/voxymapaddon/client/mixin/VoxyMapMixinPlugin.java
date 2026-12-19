@@ -34,6 +34,11 @@ public final class VoxyMapMixinPlugin implements IMixinConfigPlugin {
          return FabricLoader.getInstance().isModLoaded("litematica");
       }
 
+      if (targetClassName.startsWith("mobius.voxyseedgen.")) {
+         // Voxy SeedGen: only when it is installed
+         return FabricLoader.getInstance().isModLoaded("voxyseedgen");
+      }
+
       if (targetClassName.startsWith("me.cortex.voxy.")) {
          // Voxy — необязательный мод: без него вставки в его классы не нужны
          return FabricLoader.getInstance().isModLoaded("voxy");
