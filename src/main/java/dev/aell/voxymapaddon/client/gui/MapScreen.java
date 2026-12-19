@@ -98,6 +98,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
    private double pivotScreenX;
    private double pivotScreenY;
    private boolean pivotTurned;
+   private long pivotPress;
    private double yaw3D = Math.toRadians(45.0);
    private boolean caveMap;
    private int sliceY = 64;
@@ -516,9 +517,9 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          double dt = this.lastFrameNanos == 0L ? 0.016666666666666666 : Math.min(0.08, (now - this.lastFrameNanos) / 1.0E9);
          this.lastFrameNanos = now;
          this.followControlStyle();
-         double blendGoal = this.topDown && now >= this.topDownPickUntil ? 1.0 : 0.0;
-         if (this.topDownBlend != blendGoal) {
-            double step = dt / 0.55;
+         double blendGoal = this.topDown ? 1.0 : 0.0;
+         if (this.topDownBlend != blendGoal && now >= this.topDownPickUntil) {
+            double step = dt / 0.7;
             this.topDownBlend = blendGoal > this.topDownBlend ? Math.min(blendGoal, this.topDownBlend + step) : Math.max(blendGoal, this.topDownBlend - step);
          }
          if (!Double.isNaN(this.yawTarget)) {
@@ -794,7 +795,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
             String expectedWorldId = world.getWorldId();
             long request = ++this.surfacePickRequest;
             this.surfacePickPending = true;
-            VoxyMapPicker.pickAsync(world, ray, 32768.0, this.minecraft.level.getMinY(), this.minecraft.level.getMinY() + this.minecraft.level.getHeight())
+            VoxyMapPicker.pickAsync(world, ray, this.pickReach(), this.minecraft.level.getMinY(), this.minecraft.level.getMinY() + this.minecraft.level.getHeight())
                .whenComplete((hit, throwable) -> this.minecraft.execute(() -> {
                   if (request == this.surfacePickRequest) {
                      this.surfacePickPending = false;
@@ -841,7 +842,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
                String expectedWorldId = world.getWorldId();
                long request = ++this.hoverCursorPickRequest;
                this.hoverCursorPickPending = true;
-               VoxyMapPicker.pickAsync(world, ray, 32768.0, this.minecraft.level.getMinY(), this.minecraft.level.getMinY() + this.minecraft.level.getHeight())
+               VoxyMapPicker.pickAsync(world, ray, this.pickReach(), this.minecraft.level.getMinY(), this.minecraft.level.getMinY() + this.minecraft.level.getHeight())
                   .whenComplete((hit, throwable) -> this.minecraft.execute(() -> {
                      if (request == this.hoverCursorPickRequest) {
                         this.hoverCursorPickPending = false;
@@ -1912,11 +1913,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
 
       this.topDown = on;
       dev.aell.voxymapaddon.client.map.MapViewState.twoD = on;
-      if (on) {
-         this.pivotOnScreenCentre();
-      } else {
-         this.topDownPickUntil = 0L;
-      }
+      this.pivotOnScreenCentre();
    }
 
    /**
@@ -1932,7 +1929,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       long until = System.nanoTime() + 250_000_000L;
       this.topDownPickUntil = until;
       this.pickSurfaceAt(this.width / 2.0, this.height / 2.0, hit -> {
-         if (hit != null && this.topDown && this.topDownPickUntil == until && Double.isFinite(hit.y())) {
+         if (hit != null && this.topDownPickUntil == until && Double.isFinite(hit.y())) {
             this.viewCenterX = hit.x();
             this.viewCenterY = hit.y();
             this.viewCenterZ = hit.z();
@@ -1943,6 +1940,14 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
             this.topDownPickUntil = 0L;
          }
       });
+   }
+
+   /** How far a pick may reach: past the map camera's distance (up to 40 km, top-down) to the far side of the view. */
+   private double pickReach() {
+      double dx = VoxyMapCameraController.cameraX() - VoxyMapCameraController.centerX();
+      double dy = VoxyMapCameraController.cameraY() - VoxyMapCameraController.centerY();
+      double dz = VoxyMapCameraController.cameraZ() - VoxyMapCameraController.centerZ();
+      return Math.max(32768.0, Math.sqrt(dx * dx + dy * dy + dz * dz) * 3.0);
    }
 
    /** Right-press: grab the ground point under the mouse to turn around (new controls). */
@@ -1963,10 +1968,21 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          }
       }
 
-      // the exact surface point arrives a moment later; take it if the turn has not started yet
+      // the exact surface point arrives a moment later. Before the turn starts it simply replaces the estimate; once
+      // turning, it is held where it now shows on screen (no jump) and the rest of the turn goes around it
+      final long press = ++this.pivotPress;
       this.pickSurfaceAt(mouseX, mouseY, hit -> {
-         if (hit != null && this.rightDragging && !this.pivotTurned) {
+         if (hit == null || !this.rightDragging || press != this.pivotPress) {
+            return;
+         }
+
+         if (!this.pivotTurned) {
             this.setPivot(hit.x(), hit.y(), hit.z(), mouseX, mouseY);
+         } else {
+            MapScreen.ScreenPoint at = this.projectToScreen(hit.x(), hit.y(), hit.z());
+            if (at != null) {
+               this.setPivot(hit.x(), hit.y(), hit.z(), at.fx(), at.fy());
+            }
          }
       });
    }

@@ -31,6 +31,14 @@ public final class VoxyMapCameraController {
       topDown = dev.aell.voxymapaddon.client.compat.Clamp.clamp(blend, 0.0, 1.0);
    }
 
+   /** Share of the 2D/3D switch spent turning; the rest changes the lens. */
+   private static final double PIVOT_SHARE = 0.75;
+
+   private static double smooth(double x) {
+      double t = Math.max(0.0, Math.min(1.0, x));
+      return t * t * (3.0 - 2.0 * t);
+   }
+
    public static double topDown() {
       return topDown;
    }
@@ -89,12 +97,15 @@ public final class VoxyMapCameraController {
          // ground under the screen centre stays put while the view turns.
          double span = 2.0 * range * Math.tan(Math.toRadians(poseFov) * 0.5);
          double flatRange = dev.aell.voxymapaddon.client.compat.Clamp.clamp(span / (2.0 * Math.tan(Math.toRadians(TOP_DOWN_FOV) * 0.5)), TOP_DOWN_MIN_RANGE, MAX_RANGE);
-         double t = topDown * topDown * (3.0 - 2.0 * topDown);
-         double blendedRange = Math.exp(Math.log(range) + (Math.log(flatRange) - Math.log(range)) * t);
+         // first a pure pivot about the centre point (same distance and lens), then, already looking straight down,
+         // the lens change: from above it only shrinks how much hills lean, so the turn reads as a pivot, not a flight
+         double turn = smooth(topDown / PIVOT_SHARE);
+         double lens = smooth((topDown - PIVOT_SHARE) / (1.0 - PIVOT_SHARE));
+         double blendedRange = Math.exp(Math.log(range) + (Math.log(flatRange) - Math.log(range)) * lens);
          float blendedFov = (float)Math.toDegrees(2.0 * Math.atan(span / (2.0 * blendedRange)));
          range = blendedRange;
          poseFov = dev.aell.voxymapaddon.client.compat.Clamp.clamp(blendedFov, 0.02F, 80.0F);
-         pitchDegrees = (float)(pitchDegrees + (90.0 - pitchDegrees) * t);
+         pitchDegrees = (float)(pitchDegrees + (90.0 - pitchDegrees) * turn);
       }
 
       double pitchRadians = Math.toRadians(pitchDegrees);

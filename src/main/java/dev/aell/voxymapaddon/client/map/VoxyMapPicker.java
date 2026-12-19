@@ -64,15 +64,22 @@ public final class VoxyMapPicker {
    public record Ray(double originX, double originY, double originZ, double directionX, double directionY, double directionZ) {
    }
 
+   /**
+    * Reads Voxy's sections along the ray at the finest detail stored there. Terrain Voxy SeedGen writes far away exists
+    * only at coarse levels (one voxel spans 2^level blocks); reading level 0 alone missed it, so picks over distant
+    * terrain fell through to a flat plane and the map turned around the wrong point.
+    */
    private static final class SectionReader implements AutoCloseable {
+      private static final int LEVELS = 16;
       private final WorldEngine engine;
       private final int minBlockY;
       private final int maxBlockYExclusive;
-      private WorldSection section;
-      private long[] data;
-      private int sectionX = Integer.MIN_VALUE;
-      private int sectionY = Integer.MIN_VALUE;
-      private int sectionZ = Integer.MIN_VALUE;
+      private final WorldSection[] section = new WorldSection[LEVELS];
+      private final long[][] data = new long[LEVELS][];
+      private final int[] sectionX = new int[LEVELS];
+      private final int[] sectionY = new int[LEVELS];
+      private final int[] sectionZ = new int[LEVELS];
+      private final boolean[] selected = new boolean[LEVELS];
 
       private SectionReader(WorldEngine engine, int minBlockY, int maxBlockYExclusive) {
          this.engine = engine;
@@ -81,45 +88,55 @@ public final class VoxyMapPicker {
       }
 
       private boolean occupied(int x, int y, int z) {
-         if (y >= this.minBlockY && y < this.maxBlockYExclusive) {
-            int sx = Math.floorDiv(x, 32);
-            int sy = Math.floorDiv(y, 32);
-            int sz = Math.floorDiv(z, 32);
-            if (sx != this.sectionX || sy != this.sectionY || sz != this.sectionZ) {
-               this.select(sx, sy, sz);
-            }
-
-            if (this.data == null) {
-               return false;
-            } else {
-               int index = WorldSection.getIndex(Math.floorMod(x, 32), Math.floorMod(y, 32), Math.floorMod(z, 32));
-               return !Mapper.isAir(this.data[index]);
-            }
-         } else {
+         if (y < this.minBlockY || y >= this.maxBlockYExclusive) {
             return false;
          }
-      }
 
-      private void select(int x, int y, int z) {
-         this.closeCurrent();
-         this.sectionX = x;
-         this.sectionY = y;
-         this.sectionZ = z;
-         this.section = this.engine.acquireIfExists(0, x, y, z);
-         this.data = this.section == null ? null : this.section._unsafeGetRawDataArray();
-      }
+         for (int level = 0; level < LEVELS; level++) {
+            int vx = x >> level;
+            int vy = y >> level;
+            int vz = z >> level;
+            int sx = vx >> 5;
+            int sy = vy >> 5;
+            int sz = vz >> 5;
+            if (!this.selected[level] || sx != this.sectionX[level] || sy != this.sectionY[level] || sz != this.sectionZ[level]) {
+               this.select(level, sx, sy, sz);
+            }
 
-      private void closeCurrent() {
-         if (this.section != null) {
-            this.section.release();
-            this.section = null;
-            this.data = null;
+            long[] d = this.data[level];
+            if (d != null) {
+               return !Mapper.isAir(d[WorldSection.getIndex(vx & 31, vy & 31, vz & 31)]);
+            }
          }
+
+         return false;
+      }
+
+      private void select(int level, int x, int y, int z) {
+         this.close(level);
+         this.selected[level] = true;
+         this.sectionX[level] = x;
+         this.sectionY[level] = y;
+         this.sectionZ[level] = z;
+         WorldSection found = this.engine.acquireIfExists(level, x, y, z);
+         this.section[level] = found;
+         this.data[level] = found == null ? null : found._unsafeGetRawDataArray();
+      }
+
+      private void close(int level) {
+         if (this.section[level] != null) {
+            this.section[level].release();
+            this.section[level] = null;
+         }
+
+         this.data[level] = null;
       }
 
       @Override
       public void close() {
-         this.closeCurrent();
+         for (int level = 0; level < LEVELS; level++) {
+            this.close(level);
+         }
       }
    }
 }
