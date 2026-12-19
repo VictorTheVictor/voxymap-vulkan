@@ -18,10 +18,27 @@ public final class VoxyMapCameraController {
    private VoxyMapCameraController() {
    }
 
+   /** How far the map camera may stand from the point it looks at; Voxy's far plane is 48000 blocks. */
+   public static final double MAX_RANGE = 40000.0;
+   /** Top-down view: the lens the camera uses while it can still stand far enough away (degrees). */
+   private static final double TOP_DOWN_FOV = 3.0;
+   /** Top-down view: the camera stands at least this high above what it looks at, so relief barely leans. */
+   private static final double TOP_DOWN_MIN_RANGE = 4000.0;
+   /** 0: the tilted 3D view, 1: straight down with a telephoto lens (reads as an orthographic map). */
+   private static double topDown;
+
+   public static void topDown(double blend) {
+      topDown = dev.aell.voxymapaddon.client.compat.Clamp.clamp(blend, 0.0, 1.0);
+   }
+
+   public static double topDown() {
+      return topDown;
+   }
+
    public static void update(Minecraft minecraft, double centerX, double centerY, double centerZ, double yawRadians, double pitchControl, double blocksPerPixel) {
       if (minecraft != null && minecraft.level != null && minecraft.player != null) {
          boolean endDimension = "minecraft:the_end".equals(minecraft.level.dimension().identifier().toString());
-         VoxyMapCameraController.Pose pose = pose(endDimension, centerX, centerY, centerZ, yawRadians, pitchControl, blocksPerPixel);
+         VoxyMapCameraController.Pose pose = pose(endDimension, centerX, centerY, centerZ, yawRadians, pitchControl, blocksPerPixel, topDown);
          cameraX = pose.x();
          cameraY = pose.y();
          cameraZ = pose.z();
@@ -41,12 +58,20 @@ public final class VoxyMapCameraController {
    public static VoxyMapCameraController.Pose pose(
       boolean endDimension, double centerX, double centerY, double centerZ, double yawRadians, double pitchControl, double blocksPerPixel
    ) {
+      return pose(endDimension, centerX, centerY, centerZ, yawRadians, pitchControl, blocksPerPixel, 0.0);
+   }
+
+   public static VoxyMapCameraController.Pose pose(
+      boolean endDimension, double centerX, double centerY, double centerZ, double yawRadians, double pitchControl, double blocksPerPixel, double topDown
+   ) {
       float pitchDegrees = dev.aell.voxymapaddon.client.compat.Clamp.clamp((float)(18.0 + pitchControl * 42.0), 18.0F, 72.0F);
       float yawDegrees = (float)Math.toDegrees(yawRadians);
       // в фокусе можно подойти к игроку почти вплотную: угол обзора сужается до 0.1° (обычно не уже 1.5°)
       // (was 1.5° outside focus, which stopped the zoom at ~22 blocks across while the scale kept shrinking to 2 m)
       float minFov = 0.1F;
-      double desiredRange = dev.aell.voxymapaddon.client.compat.Clamp.clamp(blocksPerPixel * 210.0, closeUp ? 0.5 : 6.0, 8192.0);
+      // was capped at 8192 blocks, where the field of view had already reached 70°: zooming out further changed only
+      // the scale readout
+      double desiredRange = dev.aell.voxymapaddon.client.compat.Clamp.clamp(blocksPerPixel * 210.0, closeUp ? 0.5 : 6.0, MAX_RANGE);
       double range;
       float poseFov;
       if (endDimension) {
@@ -56,6 +81,20 @@ public final class VoxyMapCameraController {
       } else {
          range = Math.max(1024.0, desiredRange);
          poseFov = dev.aell.voxymapaddon.client.compat.Clamp.clamp((float)(70.0 * desiredRange / range), minFov, 70.0F);
+      }
+
+      if (topDown > 0.0) {
+         // Straight down through a long lens: the same ground span fills the screen, seen from far enough away that
+         // hills barely lean (an orthographic look). The blend moves the camera along a path in log distance so the
+         // ground under the screen centre stays put while the view turns.
+         double span = 2.0 * range * Math.tan(Math.toRadians(poseFov) * 0.5);
+         double flatRange = dev.aell.voxymapaddon.client.compat.Clamp.clamp(span / (2.0 * Math.tan(Math.toRadians(TOP_DOWN_FOV) * 0.5)), TOP_DOWN_MIN_RANGE, MAX_RANGE);
+         double t = topDown * topDown * (3.0 - 2.0 * topDown);
+         double blendedRange = Math.exp(Math.log(range) + (Math.log(flatRange) - Math.log(range)) * t);
+         float blendedFov = (float)Math.toDegrees(2.0 * Math.atan(span / (2.0 * blendedRange)));
+         range = blendedRange;
+         poseFov = dev.aell.voxymapaddon.client.compat.Clamp.clamp(blendedFov, 0.02F, 80.0F);
+         pitchDegrees = (float)(pitchDegrees + (90.0 - pitchDegrees) * t);
       }
 
       double pitchRadians = Math.toRadians(pitchDegrees);

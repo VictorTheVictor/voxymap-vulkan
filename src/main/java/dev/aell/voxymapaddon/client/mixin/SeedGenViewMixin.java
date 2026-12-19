@@ -8,32 +8,22 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Voxy SeedGen records the view Voxy draws with (camera, direction, projection) to decide what to generate first, and
- * reads a narrower-than-normal projection as the player zooming in (a spyglass). The 3D map draws from a camera
- * kilometres away with a very narrow field of view, so while it was open SeedGen paused its extended-ring fill and
- * only refined what the map camera pointed at, leaving gaps between the near terrain and the far rings. While the map
- * is open SeedGen keeps the player's own last view.
+ * Voxy SeedGen records the view Voxy draws with to decide what to refine first. While the 3D map is open the view
+ * Voxy traverses with is the map camera, which is what should drive refinement (zooming the map in asks for detail
+ * there). The player's own camera keeps reporting a normal field of view every frame, which would overwrite the map's
+ * projection and hide the zoom, so those reports are ignored while the map is open. See {@link SeedGenFillMixin} for
+ * the parts of the fill that must not treat the map's zoom as a spyglass.
  */
 @Pseudo
 @Mixin(targets = "mobius.voxyseedgen.voxy.RenderDetail", remap = false)
 public abstract class SeedGenViewMixin {
-   @Inject(method = "frustum", at = @At("HEAD"), cancellable = true, require = 0)
-   private static void voxymapaddon$keepPlayerFrustum(CallbackInfo ci) {
-      if (VoxyMapCameraController.isActive()) ci.cancel();
-   }
-
-   @Inject(method = "viewport", at = @At("HEAD"), cancellable = true, require = 0)
-   private static void voxymapaddon$keepPlayerViewport(CallbackInfo ci) {
-      if (VoxyMapCameraController.isActive()) ci.cancel();
-   }
-
    @Inject(method = "camera", at = @At("HEAD"), cancellable = true, require = 0)
-   private static void voxymapaddon$keepPlayerCamera(CallbackInfo ci) {
+   private static void voxymapaddon$keepMapCamera(CallbackInfo ci) {
       if (VoxyMapCameraController.isActive()) ci.cancel();
    }
 
    @Inject(method = "capture", at = @At("HEAD"), cancellable = true, require = 0)
-   private static void voxymapaddon$keepPlayerFov(CallbackInfo ci) {
+   private static void voxymapaddon$keepMapFov(CallbackInfo ci) {
       if (VoxyMapCameraController.isActive()) ci.cancel();
    }
 }

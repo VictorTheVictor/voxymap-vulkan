@@ -430,6 +430,7 @@ public final class SettingsModel {
       Setting s;
       switch (entry) {
          case PAUSE -> s = toggle(entry, VoxyMapSettings::pauseSingleplayer, VoxyMapSettings::togglePauseSingleplayer);
+         case CLASSIC_CONTROLS -> s = toggle(entry, VoxyMapSettings::classicControls, VoxyMapSettings::toggleClassicControls);
          case SPEED -> {
             s = new Setting(entry, Kind.STEPPER);
             s.value = () -> String.format(Locale.ROOT, "%.2f×", VoxyMapSettings.cameraSpeedMultiplier());

@@ -44,6 +44,8 @@
     "VoxyNodeManagerMixin",
     "VoxyTraversalDistanceMixin",
     "SeedGenViewMixin",
+    "SeedGenFillMixin",
+    "SeedGenPriorityMixin",
     "VoxyRenderSystemMixin",
     "VoxyViewportSelectorMixin",
     "VoxyShaderLoaderMixin",

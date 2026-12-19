@@ -78,6 +78,7 @@ public final class SettingsCatalog {
       // 1. Карта: поведение, подсказки, оформление интерфейса
       PAUSE(SettingsCatalog.Group.GENERAL, "screen.voxymapaddon.settings.pause", SettingsCatalog.Availability.EVERYWHERE, false),
       SPEED(SettingsCatalog.Group.GENERAL, "screen.voxymapaddon.settings.speed", SettingsCatalog.Availability.EVERYWHERE, false),
+      CLASSIC_CONTROLS(SettingsCatalog.Group.GENERAL, "screen.voxymapaddon.settings.classiccontrols", SettingsCatalog.Availability.EVERYWHERE, false),
       FOOTSTEPS(SettingsCatalog.Group.GENERAL, "screen.voxymapaddon.settings.footsteps", SettingsCatalog.Availability.EVERYWHERE, false),
       FOOTSTEP_FADE(SettingsCatalog.Group.GENERAL, "screen.voxymapaddon.settings.footstepfade", SettingsCatalog.Availability.EVERYWHERE, false),
       HOVERED_BIOME(SettingsCatalog.Group.GENERAL, "screen.voxymapaddon.settings.hoveredbiome", SettingsCatalog.Availability.EVERYWHERE, false),

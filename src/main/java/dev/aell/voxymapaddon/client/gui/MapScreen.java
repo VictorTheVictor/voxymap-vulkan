@@ -82,6 +82,22 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
    // по умолчанию карта открывается в 2D (быстрая, из своего кэша), 3D — по кнопке
    private boolean layerMode;
    private boolean mode2D;
+   /**
+    * New controls (classic controls off): the 2D button turns the Voxy camera to look straight down through a long lens,
+    * which reads as an orthographic map and shows everything Voxy holds. The old flat 2D map stays for classic controls.
+    */
+   private boolean topDown;
+   /** 0 = tilted 3D, 1 = top-down; eased by the camera (VoxyMapCameraController.topDown). */
+   private double topDownBlend;
+   /** The turn to top-down waits for the ground point under the screen centre (to pivot on it), at most this long. */
+   private long topDownPickUntil;
+   /** Right-drag pivot: the ground point grabbed under the mouse and where on screen it is held; NaN — none. */
+   private double pivotX = Double.NaN;
+   private double pivotY;
+   private double pivotZ;
+   private double pivotScreenX;
+   private double pivotScreenY;
+   private boolean pivotTurned;
    private double yaw3D = Math.toRadians(45.0);
    private boolean caveMap;
    private int sliceY = 64;
@@ -400,6 +416,11 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
 
          if (dev.aell.voxymapaddon.client.map.MapViewState.twoD || !dev.aell.voxymapaddon.client.map.VoxyPresence.voxy()) {
             this.set2D(true);
+            if (this.topDown) {
+               // opening straight into top-down: no turn to watch
+               this.topDownBlend = 1.0;
+               this.topDownPickUntil = 0L;
+            }
          }
       }
 
@@ -494,6 +515,12 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          long now = System.nanoTime();
          double dt = this.lastFrameNanos == 0L ? 0.016666666666666666 : Math.min(0.08, (now - this.lastFrameNanos) / 1.0E9);
          this.lastFrameNanos = now;
+         this.followControlStyle();
+         double blendGoal = this.topDown && now >= this.topDownPickUntil ? 1.0 : 0.0;
+         if (this.topDownBlend != blendGoal) {
+            double step = dt / 0.55;
+            this.topDownBlend = blendGoal > this.topDownBlend ? Math.min(blendGoal, this.topDownBlend + step) : Math.max(blendGoal, this.topDownBlend - step);
+         }
          if (!Double.isNaN(this.yawTarget)) {
             if (this.mode2D) {
                this.yawTarget = Double.NaN;
@@ -879,6 +906,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
             }
          }
 
+         VoxyMapCameraController.topDown(this.topDownBlend);
          VoxyMapCameraController.update(this.minecraft, this.viewCenterX, this.viewCenterY, this.viewCenterZ, this.viewYaw, this.viewPitch, this.blocksPerPixel);
          this.updateCameraBasis();
       } else {
@@ -1433,6 +1461,14 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
    private int zoomBtnSize = 22;
    private double yawTarget = Double.NaN;
 
+   /** Top-down: blocks per screen point at the middle of the screen (the view is near-orthographic, so it holds everywhere). */
+   private double topDownScale() {
+      MapScreen.GroundPoint a = this.mapPointAt(this.width / 2.0 - 50.0, this.height / 2.0);
+      MapScreen.GroundPoint b = this.mapPointAt(this.width / 2.0 + 50.0, this.height / 2.0);
+      double d = a == null || b == null ? Double.NaN : Math.hypot(b.x - a.x, b.z - a.z) / 100.0;
+      return d > 0.0 && Double.isFinite(d) ? d : this.blocksPerPixel;
+   }
+
    /** Куда на экране смотрит север: угол от направления «вверх» по часовой стрелке (в 2D — всегда 0). */
    private double northAngle() {
       if (this.mode2D) {
@@ -1830,11 +1866,140 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
 
    @Override
    public boolean is2D() {
+      return this.mode2D || this.topDown;
+   }
+
+   @Override
+   public boolean flat2D() {
       return this.mode2D;
+   }
+
+   /** Classic controls: the old flat 2D map and rotation about the screen centre. Without Voxy only the flat map exists. */
+   private boolean classic() {
+      return VoxyMapSettings.classicControls() || !dev.aell.voxymapaddon.client.map.VoxyPresence.voxy();
+   }
+
+   /** The classic-controls setting can change while the map is open: move to the matching 2D view. */
+   private void followControlStyle() {
+      boolean classic = this.classic();
+      if (!classic && this.mode2D) {
+         this.set2DClassic(false);
+         this.topDown = true;
+         this.topDownBlend = 1.0;
+         this.topDownPickUntil = 0L;
+         dev.aell.voxymapaddon.client.map.MapViewState.twoD = true;
+      } else if (classic && this.topDown) {
+         this.topDown = false;
+         this.topDownBlend = 0.0;
+         this.set2DClassic(true);
+      }
    }
 
    @Override
    public void set2D(boolean on) {
+      if (this.classic()) {
+         this.set2DClassic(on);
+         return;
+      }
+
+      if (this.mode2D) {
+         this.set2DClassic(false);
+      }
+
+      if (on == this.topDown) {
+         return;
+      }
+
+      this.topDown = on;
+      dev.aell.voxymapaddon.client.map.MapViewState.twoD = on;
+      if (on) {
+         this.pivotOnScreenCentre();
+      } else {
+         this.topDownPickUntil = 0L;
+      }
+   }
+
+   /**
+    * Like Google Maps: turning to top-down pivots on the ground at the middle of the screen, not on the map's centre
+    * height. The turn starts once the ground there is found (or after a short wait).
+    */
+   private void pivotOnScreenCentre() {
+      if (this.focusFollowing() || this.width <= 0 || this.height <= 0 || !VoxyMapCameraController.isActive()) {
+         this.topDownPickUntil = 0L;
+         return;
+      }
+
+      long until = System.nanoTime() + 250_000_000L;
+      this.topDownPickUntil = until;
+      this.pickSurfaceAt(this.width / 2.0, this.height / 2.0, hit -> {
+         if (hit != null && this.topDown && this.topDownPickUntil == until && Double.isFinite(hit.y())) {
+            this.viewCenterX = hit.x();
+            this.viewCenterY = hit.y();
+            this.viewCenterZ = hit.z();
+            this.syncWorldCamera();
+         }
+
+         if (this.topDownPickUntil == until) {
+            this.topDownPickUntil = 0L;
+         }
+      });
+   }
+
+   /** Right-press: grab the ground point under the mouse to turn around (new controls). */
+   private void grabPivot(double mouseX, double mouseY) {
+      this.pivotX = Double.NaN;
+      this.pivotTurned = false;
+      if (this.classic() || this.mode2D || this.focusFollowing() || !VoxyMapCameraController.isActive()) {
+         return;
+      }
+
+      VoxyMapPicker.Hit near = this.hoverCursorHit;
+      if (near != null && Math.hypot(mouseX - this.lastHoverCursorPickMouseX, mouseY - this.lastHoverCursorPickMouseY) <= 3.0) {
+         this.setPivot(near.x(), near.y(), near.z(), mouseX, mouseY);
+      } else {
+         MapScreen.GroundPoint flat = this.mapPointAt(mouseX, mouseY);
+         if (flat != null) {
+            this.setPivot(flat.x, this.viewCenterY, flat.z, mouseX, mouseY);
+         }
+      }
+
+      // the exact surface point arrives a moment later; take it if the turn has not started yet
+      this.pickSurfaceAt(mouseX, mouseY, hit -> {
+         if (hit != null && this.rightDragging && !this.pivotTurned) {
+            this.setPivot(hit.x(), hit.y(), hit.z(), mouseX, mouseY);
+         }
+      });
+   }
+
+   private void setPivot(double x, double y, double z, double screenX, double screenY) {
+      this.pivotX = x;
+      this.pivotY = y;
+      this.pivotZ = z;
+      this.pivotScreenX = screenX;
+      this.pivotScreenY = screenY;
+   }
+
+   /** After a turn, slide the map so the pivot is back where it was grabbed: the view turned around that point. */
+   private void keepPivotOnScreen() {
+      VoxyMapPicker.Ray ray = this.mapRayAt(this.pivotScreenX, this.pivotScreenY);
+      if (ray == null || Math.abs(ray.directionY()) < 1.0E-6) {
+         return;
+      }
+
+      double t = (this.pivotY - ray.originY()) / ray.directionY();
+      if (!(t > 0.0) || !Double.isFinite(t)) {
+         return;
+      }
+
+      double dx = this.pivotX - (ray.originX() + ray.directionX() * t);
+      double dz = this.pivotZ - (ray.originZ() + ray.directionZ() * t);
+      if (Double.isFinite(dx) && Double.isFinite(dz)) {
+         this.viewCenterX += dx;
+         this.viewCenterZ += dz;
+      }
+   }
+
+   private void set2DClassic(boolean on) {
       if (on == this.mode2D) {
          return;
       }
@@ -2428,7 +2593,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
 
       VoxyMapSettings.MapHudPosition infoPos = VoxyMapSettings.mapInfoPosition();
       if (infoPos != VoxyMapSettings.MapHudPosition.OFF) {
-         String title = this.mode2D ? "VoxyMap 2D" : "VoxyMap 3D";
+         String title = this.is2D() ? "VoxyMap 2D" : "VoxyMap 3D";
          List<String> infoTexts = new ArrayList<>();
          List<Integer> infoColors = new ArrayList<>();
          if (VoxyMapSettings.mapCoordinatesShown()) {
@@ -2618,7 +2783,8 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
             rulerRight = this.width - Math.max(18, Math.round(22 * uiScale)) - 12 - 8;
          }
 
-         dev.aell.voxymapaddon.client.ui.ScaleRuler.draw(g, rulerRight, this.height - 12 + slide, this.blocksPerPixel, !this.mode2D, 1.0F);
+         boolean flatScale = this.mode2D || this.topDownBlend >= 1.0;
+         dev.aell.voxymapaddon.client.ui.ScaleRuler.draw(g, rulerRight, this.height - 12 + slide, flatScale && !this.mode2D ? this.topDownScale() : this.blocksPerPixel, !flatScale, 1.0F);
       }
 
       boolean tabDown = dev.aell.voxymapaddon.client.map.MinimapHeads.isTabDown(this.minecraft);
@@ -4462,14 +4628,19 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          }
       } else if (dir != null) {
          float arrowSize = 7.2F * markerScale;
-         if (!modelShown && arrowMode == VoxyMapSettings.PlayerArrowMode.HEAD && skin != null) {
-            int headSz = Math.max(8, Math.round(10 * markerScale));
-            float off = headSz * 0.55F + 2.8F;
-            dev.aell.voxymapaddon.client.map.MinimapRenderer.drawDirectionalArrow(
-               g, point.fx + (float)(dir[0] * off), point.fy + (float)(dir[1] * off), dir[0], dir[1], arrowSize * 0.72F, color, outline
-            );
-            g.fill(point.x - headSz / 2 - 1, point.y - headSz / 2 - 1, point.x + (headSz + 1) / 2 + 1, point.y + (headSz + 1) / 2 + 1, outline);
-            PlayerHeadIcon.draw(g, skin, point.x - headSz / 2, point.y - headSz / 2, headSz);
+         if (modelShown && arrowMode == VoxyMapSettings.PlayerArrowMode.HEAD) {
+            // the 3D model already stands there
+         } else if (arrowMode == VoxyMapSettings.PlayerArrowMode.HEAD) {
+            // "Avatar" is just the head: no direction arrow beside it (was drawn next to the head, and on its own
+            // whenever the skin was not resolved yet)
+            if (skin != null) {
+               int headSz = Math.max(8, Math.round(10 * markerScale));
+               g.fill(point.x - headSz / 2 - 1, point.y - headSz / 2 - 1, point.x + (headSz + 1) / 2 + 1, point.y + (headSz + 1) / 2 + 1, outline);
+               PlayerHeadIcon.draw(g, skin, point.x - headSz / 2, point.y - headSz / 2, headSz);
+            } else {
+               drawDiamond(g, point.x, point.y, radius + 2, outline);
+               drawDiamond(g, point.x, point.y, radius, color);
+            }
          } else if (!modelShown && arrowMode == VoxyMapSettings.PlayerArrowMode.ARROW_AND_HEAD && skin != null) {
             int headSz = Math.max(8, Math.round(9 * markerScale));
             float off = headSz * 0.6F + 3.2F;
@@ -4987,7 +5158,8 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
    private void zoomAt(double mouseX, double mouseY, double factor) {
       double from = Double.isNaN(this.zoomTarget) ? this.blocksPerPixel : this.zoomTarget;
       double minBpp = this.mode2D ? 0.0625 : VoxyMapCameraController.minBlocksPerPixel();
-      double maxBpp = this.mode2D ? 64.0 : 256.0;
+      // 3D: as far as the camera may stand back (it stopped at 8192 blocks before while the scale kept growing)
+      double maxBpp = this.mode2D ? 64.0 : VoxyMapCameraController.MAX_RANGE / 210.0;
       this.zoomTarget = dev.aell.voxymapaddon.client.compat.Clamp.clamp(from * factor, minBpp, maxBpp);
       this.zoomMouseX = mouseX;
       this.zoomMouseY = mouseY;
@@ -5093,7 +5265,11 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          this.confirmTextInput();
          return true;
       } else {
-         if (event.button() == 1 && !this.uiHidden && !this.isInsideSettingsPanel(event.x(), event.y()) && this.toolbar.at(event.x(), event.y()) == dev.aell.voxymapaddon.client.ui.MapToolbar.Button.HELP) {
+         if (event.button() == 1 && !this.uiHidden && !this.isInsideSettingsPanel(event.x(), event.y()) && this.toolbar.at(event.x(), event.y()) == dev.aell.voxymapaddon.client.ui.MapToolbar.Button.PICTURE) {
+            ui().click();
+            this.showTransientMessage(Component.translatable("overlay.voxymapaddon.picture.soon"));
+            return true;
+         } else if (event.button() == 1 && !this.uiHidden && !this.isInsideSettingsPanel(event.x(), event.y()) && this.toolbar.at(event.x(), event.y()) == dev.aell.voxymapaddon.client.ui.MapToolbar.Button.HELP) {
             ui().click();
             this.helpOpen = true;
             return true;
@@ -5227,6 +5403,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
             this.moveVelocityX = 0.0;
             this.moveVelocityZ = 0.0;
          } else if (event.button() == 3) {
+            this.grabPivot(event.x(), event.y());
             this.rightDragging = true;
             this.rightPressMoved = true;
          }
@@ -5236,6 +5413,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
    }
 
    private void startRightPress(double mouseX, double mouseY) {
+      this.grabPivot(mouseX, mouseY);
       this.rightDragging = true;
       this.rightPressX = mouseX;
       this.rightPressY = mouseY;
@@ -5341,9 +5519,19 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          }
 
          if (!this.mode2D) {
+            boolean pivot = !Double.isNaN(this.pivotX) && !this.classic() && !this.focusFollowing();
             this.viewYaw += deltaX * 0.01;
-            this.viewPitch = dev.aell.voxymapaddon.client.compat.Clamp.clamp(this.viewPitch + deltaY * 0.006, 0.0, 1.285);
+            if (this.topDownBlend <= 0.0) {
+               // top-down only turns; tilting belongs to the 3D view
+               this.viewPitch = dev.aell.voxymapaddon.client.compat.Clamp.clamp(this.viewPitch + deltaY * 0.006, 0.0, 1.285);
+            }
+
             this.syncWorldCamera();
+            if (pivot) {
+               this.pivotTurned = true;
+               this.keepPivotOnScreen();
+               this.syncWorldCamera();
+            }
          } else if (this.rightPressMoved) {
             // 2D: протягивание с ПКМ выделяет прямоугольник по границам чанков
             MapScreen.GroundPoint a = this.mapPointAt(this.rightPressX, this.rightPressY);
@@ -5469,7 +5657,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          this.beginGoto();
          return true;
       } else if (keyCode == 25) {
-         this.set2D(!this.mode2D);
+         this.set2D(!this.is2D());
          return true;
       } else if (keyCode == 14 && this.mode2D) {
          this.setCave(!this.caveMap);

@@ -37,6 +37,18 @@ public enum Icons {
       "#########",
       "........."
    ),
+   /** Temporary picture icon (framed landscape) until the real texture arrives. */
+   PICTURE(
+      "#########",
+      "#.......#",
+      "#.....#.#",
+      "#.......#",
+      "#..#....#",
+      "#.###.#.#",
+      "#######.#",
+      "#########",
+      "........."
+   ),
    SEARCH(
       ".####....",
       "#....#...",

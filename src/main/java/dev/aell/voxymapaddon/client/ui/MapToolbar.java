@@ -17,7 +17,9 @@ public final class MapToolbar {
       SETTINGS(Icons.GEAR, "overlay.voxymapaddon.settings"),
       WORLDS(Icons.GLOBE, "overlay.voxymapaddon.worlds"),
       XAERO(Icons.MINIMAP, "overlay.voxymapaddon.xaero"),
-      HELP(Icons.KEYBOARD, "overlay.voxymapaddon.help");
+      HELP(Icons.KEYBOARD, "overlay.voxymapaddon.help"),
+      /** Terrain picture from the generated chunks: placeholder, the export itself comes later. */
+      PICTURE(Icons.PICTURE, "overlay.voxymapaddon.picture");
 
       private final Icons icon;
       private final String tipKey;

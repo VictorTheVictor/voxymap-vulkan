@@ -21,6 +21,11 @@ public final class MapModeBar {
    public interface Host {
       boolean is2D();
 
+      /** The old flat 2D map (classic controls) is showing: caves and the 2D grids belong to it, not to the top-down view. */
+      default boolean flat2D() {
+         return this.is2D();
+      }
+
       void set2D(boolean on);
 
       boolean cave();
@@ -154,7 +159,7 @@ public final class MapModeBar {
          return true;
       }
 
-      if (button == 1 && this.host.playerFocus() && !this.host.is2D() && this.focusHit != null && this.focusHit.contains(x, y)) {
+      if (button == 1 && this.host.playerFocus() && !this.host.flat2D() && this.focusHit != null && this.focusHit.contains(x, y)) {
          this.editing = false;
          this.focusDrag = true;
          this.focusTo(x, false);
@@ -237,11 +242,11 @@ public final class MapModeBar {
    }
 
    private boolean sliceVisible() {
-      return this.host.layers() || this.host.is2D() && this.host.cave();
+      return this.host.layers() || this.host.flat2D() && this.host.cave();
    }
 
    public boolean scrolled(double x, double y, double dy) {
-      if (this.host.playerFocus() && !this.host.is2D() && this.focusHit != null && this.focusHit.contains(x, y)) {
+      if (this.host.playerFocus() && !this.host.flat2D() && this.focusHit != null && this.focusHit.contains(x, y)) {
          // колесо над ползунком фокуса: шаг 10, сразу с записью
          this.host.setFocusSize(this.host.focusSize() + (dy > 0 ? 10.0 : -10.0), true);
          this.st.sliderReleased();
@@ -332,7 +337,8 @@ public final class MapModeBar {
       this.bw = colW;
       // «Поверхность / Пещеры» выезжает из-под 3D/2D при переходе в 2D; всё ниже съезжает вместе с ней
       // ход по времени с разгоном и торможением; сдвиг дробный (до точки экрана), а не целыми пикселями интерфейса
-      float caveIn = this.st.vanilla() ? (is2D ? 1.0F : 0.0F) : Fx.inOut(this.fx.glide("cave-row", is2D ? 1.0F : 0.0F, CAVE_ROW_MS, is2D ? 1.0F : 0.0F));
+      boolean flat = this.host.flat2D();
+      float caveIn = this.st.vanilla() ? (flat ? 1.0F : 0.0F) : Fx.inOut(this.fx.glide("cave-row", flat ? 1.0F : 0.0F, CAVE_ROW_MS, flat ? 1.0F : 0.0F));
       int viewBottom = y + ROW_H;
       if (caveIn > 0.01F) {
          float rowYf = viewBottom + GAP - (1.0F - caveIn) * (ROW_H + GAP);
@@ -385,7 +391,7 @@ public final class MapModeBar {
          }
       }
 
-      if (!is2D) {
+      if (!flat) {
          String who = this.host.focusTargetName();
          boolean paused = this.host.playerFocus() && this.host.focusSuspended();
          String focusLabel = t("screen.voxymapaddon.mode.focus") + (who == null ? "" : ": " + who) + (paused ? " — " + t("screen.voxymapaddon.focus.paused") : "");
@@ -403,7 +409,7 @@ public final class MapModeBar {
          this.focusDrag = false;
       }
 
-      if (is2D) {
+      if (flat) {
          // «Чанки» и «Карты» — пополам в одном ряду, у «Карт» значок карты из игры
          int half = (colW - GAP) / 2;
          this.toggle(g, mx, my, "grid", colX, y, half, t("screen.voxymapaddon.mode.chunks"), this.host.chunkGrid(), true, alpha, this.host::toggleChunkGrid);
@@ -445,7 +451,7 @@ public final class MapModeBar {
       if (!van) {
          this.st.card(g, x, y, w, SLIDER_H, alpha);
          this.st.highlight(g, x, y, w, SLIDER_H, this.host.sliceAccent(), alpha);
-         if (this.host.is2D() && this.host.cave()) {
+         if (this.host.flat2D() && this.host.cave()) {
             this.st.goldOutline(g, x, y, w, SLIDER_H, alpha);
          }
       }
@@ -495,7 +501,7 @@ public final class MapModeBar {
       if (!van) {
          this.st.card(g, x, y, w, ROW_H, alpha);
          this.st.highlight(g, x, y, w, ROW_H, this.host.sliceAccent(), alpha);
-         if (this.host.is2D() && this.host.cave()) {
+         if (this.host.flat2D() && this.host.cave()) {
             // режим пещер: постоянный золотистый контур плитки
             this.st.goldOutline(g, x, y, w, ROW_H, alpha);
          }

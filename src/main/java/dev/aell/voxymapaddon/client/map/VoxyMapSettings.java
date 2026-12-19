@@ -34,6 +34,7 @@ public final class VoxyMapSettings {
    private static final int DEFAULT_MINIMAP_ZOOM = 1;
    private static boolean loaded = false;
    private static boolean pauseSingleplayer = true;
+   private static boolean classicControls = false;
    private static double cameraSpeedMultiplier = 1.0;
    /** Сырые настройки интеграции с сервером (ключи по префиксам {@link ServerMapIntegration#settingsKeyPrefixes()}). */
    private static final Map<String, String> integrationProps = new ConcurrentHashMap<>();
@@ -221,6 +222,7 @@ public final class VoxyMapSettings {
          }
 
          pauseSingleplayer = readBoolean(properties.getProperty("pauseSingleplayer"), pauseSingleplayer);
+         classicControls = readBoolean(properties.getProperty("classicControls"), classicControls);
          cameraSpeedMultiplier = clamp(readDouble(properties.getProperty("cameraSpeedMultiplier"), cameraSpeedMultiplier), 0.25, 4.0);
          integrationProps.clear();
          List<String> integrationPrefixes = ServerMapIntegration.get().settingsKeyPrefixes();
@@ -374,6 +376,7 @@ public final class VoxyMapSettings {
    public static void save() {
       Properties properties = new Properties();
       properties.setProperty("pauseSingleplayer", Boolean.toString(pauseSingleplayer));
+      properties.setProperty("classicControls", Boolean.toString(classicControls));
       properties.setProperty("cameraSpeedMultiplier", String.format(Locale.ROOT, "%.2f", cameraSpeedMultiplier));
       integrationProps.forEach(properties::setProperty);
       properties.setProperty("waypointsEnabled", Boolean.toString(waypointsEnabled));
@@ -459,6 +462,18 @@ public final class VoxyMapSettings {
       properties.setProperty("mapCompassPosition", mapCompassPosition.name().toLowerCase(Locale.ROOT));
       properties.setProperty("serverTeleportCommand", serverTeleportCommand);
       AtomicPropertiesWriter.save(CONFIG_PATH, BACKUP_PATH, TEMP_PATH, properties, "VoxyMap client settings");
+   }
+
+   /** Classic controls: the 2D button opens the old flat map and right-drag orbits the screen centre. */
+   public static boolean classicControls() {
+      load();
+      return classicControls;
+   }
+
+   public static void toggleClassicControls() {
+      load();
+      classicControls = !classicControls;
+      save();
    }
 
    public static boolean pauseSingleplayer() {
