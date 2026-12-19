@@ -26,7 +26,11 @@ public final class VoxyMapPicker {
       // свой идентификатор мира → мир Voxy текущего уровня (выбор точки в 3D — только когда Voxy стоит)
       net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
       WorldIdentifier worldId = world == null || !VoxyPresence.voxy() || mc.level == null ? null : WorldIdentifier.of(mc.level);
-      return worldId != null && ray != null && worldId.getWorldId().equals(world.getWorldId())
+      // the picked world must be the one the player is in. Compared by VoxyMap's own id: on 26.4 the client no longer
+      // gets the seed hash, so VoxyMap uses 0 where Voxy keeps its own value and the two ids never matched (every pick
+      // came back empty and the map fell back to a flat plane)
+      dev.aell.voxymapaddon.client.bobby.WorldId live = mc.level == null ? null : dev.aell.voxymapaddon.client.bobby.WorldId.of(mc.level);
+      return worldId != null && ray != null && live != null && live.getWorldId().equals(world.getWorldId())
          ? CompletableFuture.supplyAsync(() -> pick(worldId, ray, maxDistance, minBlockY, maxBlockYExclusive), PICKER_EXECUTOR)
          : CompletableFuture.completedFuture(null);
    }

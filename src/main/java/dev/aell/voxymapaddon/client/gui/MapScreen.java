@@ -99,6 +99,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
    private double pivotScreenY;
    private boolean pivotTurned;
    private long pivotPress;
+   private boolean surfacePickQuiet;
    private double yaw3D = Math.toRadians(45.0);
    private boolean caveMap;
    private int sliceY = 64;
@@ -782,7 +783,20 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       return new VoxyMapPicker.Hit(p.x, top, p.z, Mth.floor(p.x), Mth.floor(top) - 1, Mth.floor(p.z), net.minecraft.core.Direction.UP);
    }
 
+   /** Internal pick (pivot, centring): no "Finding the visible surface" notice. */
+   private void pickQuietly(double mouseX, double mouseY, Consumer<VoxyMapPicker.Hit> resultConsumer) {
+      boolean wasPending = this.surfacePickPending;
+      this.pickSurfaceAt(mouseX, mouseY, resultConsumer);
+      if (!wasPending && this.surfacePickPending) {
+         this.surfacePickQuiet = true;
+      }
+   }
+
    private void pickSurfaceAt(double mouseX, double mouseY, Consumer<VoxyMapPicker.Hit> resultConsumer) {
+      if (!this.surfacePickPending) {
+         this.surfacePickQuiet = false;
+      }
+
       if (this.mode2D) {
          resultConsumer.accept(this.hit2D(mouseX, mouseY));
          return;
@@ -1928,12 +1942,9 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
 
       long until = System.nanoTime() + 250_000_000L;
       this.topDownPickUntil = until;
-      this.pickSurfaceAt(this.width / 2.0, this.height / 2.0, hit -> {
+      this.pickQuietly(this.width / 2.0, this.height / 2.0, hit -> {
          if (hit != null && this.topDownPickUntil == until && Double.isFinite(hit.y())) {
-            this.viewCenterX = hit.x();
-            this.viewCenterY = hit.y();
-            this.viewCenterZ = hit.z();
-            this.syncWorldCamera();
+            this.centreOnKeepingView(hit.x(), hit.y(), hit.z());
          }
 
          if (this.topDownPickUntil == until) {
@@ -1971,7 +1982,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       // the exact surface point arrives a moment later. Before the turn starts it simply replaces the estimate; once
       // turning, it is held where it now shows on screen (no jump) and the rest of the turn goes around it
       final long press = ++this.pivotPress;
-      this.pickSurfaceAt(mouseX, mouseY, hit -> {
+      this.pickQuietly(mouseX, mouseY, hit -> {
          if (hit == null || !this.rightDragging || press != this.pivotPress) {
             return;
          }
@@ -1995,24 +2006,96 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       this.pivotScreenY = screenY;
    }
 
-   /** After a turn, slide the map so the pivot is back where it was grabbed: the view turned around that point. */
-   private void keepPivotOnScreen() {
+   private double distanceToCamera(double x, double y, double z) {
+      double dx = x - VoxyMapCameraController.cameraX();
+      double dy = y - VoxyMapCameraController.cameraY();
+      double dz = z - VoxyMapCameraController.cameraZ();
+      return Math.sqrt(dx * dx + dy * dy + dz * dz);
+   }
+
+   /**
+    * Orbit: after the view turned, put the camera back at the same distance from the pivot, on the line through the
+    * screen point where the pivot was grabbed. The camera swings around the pivot (as in Google Earth) instead of turning
+    * in place; the map centre follows the camera along its view line.
+    */
+   private void orbitPivot(double distance) {
+      if (!(distance > 0.0) || !Double.isFinite(distance)) {
+         return;
+      }
+
       VoxyMapPicker.Ray ray = this.mapRayAt(this.pivotScreenX, this.pivotScreenY);
-      if (ray == null || Math.abs(ray.directionY()) < 1.0E-6) {
+      if (ray == null) {
          return;
       }
 
-      double t = (this.pivotY - ray.originY()) / ray.directionY();
-      if (!(t > 0.0) || !Double.isFinite(t)) {
+      double len = Math.sqrt(ray.directionX() * ray.directionX() + ray.directionY() * ray.directionY() + ray.directionZ() * ray.directionZ());
+      double fl = Math.sqrt(this.camForwardX * this.camForwardX + this.camForwardY * this.camForwardY + this.camForwardZ * this.camForwardZ);
+      double range = this.distanceToCamera(VoxyMapCameraController.centerX(), VoxyMapCameraController.centerY(), VoxyMapCameraController.centerZ());
+      if (!(len > 0.0) || !(fl > 0.0) || !(range > 0.0)) {
          return;
       }
 
-      double dx = this.pivotX - (ray.originX() + ray.directionX() * t);
-      double dz = this.pivotZ - (ray.originZ() + ray.directionZ() * t);
-      if (Double.isFinite(dx) && Double.isFinite(dz)) {
-         this.viewCenterX += dx;
-         this.viewCenterZ += dz;
+      double camX = this.pivotX - ray.directionX() / len * distance;
+      double camY = this.pivotY - ray.directionY() / len * distance;
+      double camZ = this.pivotZ - ray.directionZ() / len * distance;
+      double cx = camX + this.camForwardX / fl * range;
+      double cy = camY + this.camForwardY / fl * range;
+      double cz = camZ + this.camForwardZ / fl * range;
+      if (Double.isFinite(cx) && Double.isFinite(cy) && Double.isFinite(cz)) {
+         this.viewCenterX = cx;
+         this.viewCenterY = cy;
+         this.viewCenterZ = cz;
       }
+   }
+
+   /** After an orbit the map centre may float above or below the ground: put it on the ground at the screen centre. */
+   private void groundCentre() {
+      if (this.classic() || this.mode2D || this.focusFollowing() || this.width <= 0 || this.height <= 0 || !VoxyMapCameraController.isActive()) {
+         return;
+      }
+
+      this.pickQuietly(this.width / 2.0, this.height / 2.0, hit -> {
+         if (hit != null && !this.rightDragging && Double.isFinite(hit.y())) {
+            this.centreOnKeepingView(hit.x(), hit.y(), hit.z());
+         }
+      });
+   }
+
+   /**
+    * Move the map centre to a point on the screen-centre line without changing the picture: the zoom is set so the
+    * ground there spans what it spanned before (the camera stays put while it can stand that far back).
+    */
+   private void centreOnKeepingView(double x, double y, double z) {
+      double distance = this.distanceToCamera(x, y, z);
+      double fov = Math.toRadians(VoxyMapCameraController.fov());
+      if (!(distance > 0.0) || !(fov > 0.0) || this.minecraft == null || this.minecraft.level == null) {
+         return;
+      }
+
+      double span = 2.0 * distance * Math.tan(fov * 0.5);
+      boolean end = "minecraft:the_end".equals(this.minecraft.level.dimension().identifier().toString());
+      double lo = Math.log(VoxyMapCameraController.minBlocksPerPixel());
+      double hi = Math.log(VoxyMapCameraController.MAX_RANGE / 210.0);
+      for (int i = 0; i < 48; i++) {
+         double mid = (lo + hi) * 0.5;
+         VoxyMapCameraController.Pose pose = VoxyMapCameraController.pose(end, x, y, z, this.viewYaw, this.viewPitch, Math.exp(mid), 0.0);
+         double dx = pose.x() - x;
+         double dy = pose.y() - y;
+         double dz = pose.z() - z;
+         double poseSpan = 2.0 * Math.sqrt(dx * dx + dy * dy + dz * dz) * Math.tan(Math.toRadians(pose.fov()) * 0.5);
+         if (poseSpan < span) {
+            lo = mid;
+         } else {
+            hi = mid;
+         }
+      }
+
+      this.viewCenterX = x;
+      this.viewCenterY = y;
+      this.viewCenterZ = z;
+      this.blocksPerPixel = Math.exp((lo + hi) * 0.5);
+      this.zoomTarget = Double.NaN;
+      this.syncWorldCamera();
    }
 
    private void set2DClassic(boolean on) {
@@ -2800,7 +2883,9 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          }
 
          boolean flatScale = this.mode2D || this.topDownBlend >= 1.0;
-         dev.aell.voxymapaddon.client.ui.ScaleRuler.draw(g, rulerRight, this.height - 12 + slide, flatScale && !this.mode2D ? this.topDownScale() : this.blocksPerPixel, !flatScale, 1.0F);
+         // Voxy views: the real scale at the screen centre (the zoom value itself is not blocks per point in 3D, so the
+         // ruler read ~20% off there and 2D looked like a zoom-in)
+         dev.aell.voxymapaddon.client.ui.ScaleRuler.draw(g, rulerRight, this.height - 12 + slide, this.mode2D ? this.blocksPerPixel : this.topDownScale(), !flatScale, 1.0F);
       }
 
       boolean tabDown = dev.aell.voxymapaddon.client.map.MinimapHeads.isTabDown(this.minecraft);
@@ -3919,7 +4004,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
 
    private void drawTransientMapMessage(GuiGraphicsExtractor g) {
       String message = null;
-      if (this.surfacePickPending) {
+      if (this.surfacePickPending && !this.surfacePickQuiet) {
          message = Component.translatable("screen.voxymapaddon.waypoint.picking").getString();
       } else if (System.nanoTime() < this.pickFailureUntilNanos) {
          message = Component.translatable("screen.voxymapaddon.waypoint.no_surface").getString();
@@ -5473,11 +5558,14 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          return super.mouseReleased(event);
       } else {
          boolean click = this.rightDragging && !this.rightPressMoved && Math.hypot(event.x() - this.rightPressX, event.y() - this.rightPressY) <= 4.0;
+         boolean orbited = this.rightDragging && this.pivotTurned;
          this.selecting = false;
          this.rightDragging = false;
          this.rightPressMoved = false;
          if (click && this.waypointForm == null && this.textInputKind == null) {
             this.openContextMenu(event.x(), event.y());
+         } else if (orbited) {
+            this.groundCentre();
          }
 
          return true;
@@ -5536,6 +5624,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
 
          if (!this.mode2D) {
             boolean pivot = !Double.isNaN(this.pivotX) && !this.classic() && !this.focusFollowing();
+            double pivotDistance = pivot ? this.distanceToCamera(this.pivotX, this.pivotY, this.pivotZ) : Double.NaN;
             this.viewYaw += deltaX * 0.01;
             if (this.topDownBlend <= 0.0) {
                // top-down only turns; tilting belongs to the 3D view
@@ -5545,7 +5634,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
             this.syncWorldCamera();
             if (pivot) {
                this.pivotTurned = true;
-               this.keepPivotOnScreen();
+               this.orbitPivot(pivotDistance);
                this.syncWorldCamera();
             }
          } else if (this.rightPressMoved) {
