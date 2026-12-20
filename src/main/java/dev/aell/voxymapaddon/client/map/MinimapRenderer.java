@@ -238,9 +238,14 @@ public final class MinimapRenderer {
          }
          g.enableScissor(screenX, screenY, screenX + displaySize, screenY + displaySize);
          if (voxy3d) {
-            // метки радара и точек пути рисуются плоской проекцией и в перспективе легли бы мимо: пока только сам игрок
+            // метки радара и точек пути проходят через ту же 3D-камеру, что и рельеф
             drawRoute3D(g, view);
-            drawSelf(g, minecraft, view);
+            projected3D = true;
+            try {
+               drawMarkers(g, minecraft, view, worldRadius);
+            } finally {
+               projected3D = false;
+            }
          } else {
             drawChunkGrid(g, player, view, worldRadius);
             drawRoute(g, view);
@@ -786,10 +791,12 @@ public final class MinimapRenderer {
             for (MobMarkerCache.MobSnapshot mob : mobs) {
                if (mob.category() == category) {
                   double[] at = mob.positionAt(renderPartial);
-                  double dx = at[0] - renderPx;
-                  double dz = at[2] - renderPz;
-                  double ex = view.exactX(dx, dz);
-                  double ey = view.exactY(dx, dz);
+                  double[] spot = place(view, at[0], at[1], at[2]);
+                  if (spot == null) {
+                     continue;
+                  }
+                  double ex = spot[0];
+                  double ey = spot[1];
                   int px = (int)Math.floor(ex);
                   int py = (int)Math.floor(ey);
                   if (view.contains(px, py)) {
@@ -823,13 +830,12 @@ public final class MinimapRenderer {
             double ox = Mth.lerp((double)renderPartial, other.xo, other.getX());
             double oy = Mth.lerp((double)renderPartial, other.yo, other.getY());
             double oz = Mth.lerp((double)renderPartial, other.zo, other.getZ());
-            double dx = ox - renderPx;
-            double dz = oz - renderPz;
-            double ex = view.exactX(dx, dz);
-            double ey = view.exactY(dx, dz);
+            double[] spot = place(view, ox, oy, oz);
+            double ex = spot == null ? Double.NaN : spot[0];
+            double ey = spot == null ? Double.NaN : spot[1];
             int px = (int)Math.floor(ex);
             int py = (int)Math.floor(ey);
-            if (view.contains(px, py)) {
+            if (spot != null && view.contains(px, py)) {
                int alphax = verticalAlpha(oy, renderPy);
                float otherYaw = Mth.rotLerp(renderPartial, other.yHeadRotO, other.getYHeadRot());
                double rawDirX = PlayerViewConeGeometry.directionX(otherYaw);
@@ -862,7 +868,7 @@ public final class MinimapRenderer {
          }
       }
 
-      for (LitematicaPlusBridge.Placement placement : VoxyMapSettings.schematicsEnabled() ? LitematicaPlusBridge.placements() : List.<LitematicaPlusBridge.Placement>of()) {
+      for (LitematicaPlusBridge.Placement placement : VoxyMapSettings.schematicsEnabled() && !projected3D ? LitematicaPlusBridge.placements() : List.<LitematicaPlusBridge.Placement>of()) {
          if (placement.shown()) {
             int color = placement.selected() ? -16718337 : -869283841;
             double x0 = placement.minX();
@@ -909,9 +915,22 @@ public final class MinimapRenderer {
       double dz = rotatedZ(waypoint.x() - renderPx, waypoint.z() - renderPz, view.cosA(), view.sinA()) * view.scale();
       double exw = view.centerX() + dx;
       double eyw = view.centerY() + dz;
+      boolean seen = true;
+      if (projected3D) {
+         double[] spot = place(view, waypoint.x(), waypoint.y(), waypoint.z());
+         if (spot == null) {
+            seen = false;
+         } else {
+            exw = spot[0];
+            eyw = spot[1];
+            // off the 3D frame: the edge arrow points the way the marker lies on screen
+            dx = exw - view.centerX();
+            dz = eyw - view.centerY();
+         }
+      }
       int px = (int)Math.floor(exw);
       int py = (int)Math.floor(eyw);
-      if (view.contains(px, py)) {
+      if (seen && view.contains(px, py)) {
          g.pose().pushMatrix();
          g.pose().translate((float)(exw - px), (float)(eyw - py));
          WaypointIcons.drawCentered(g, minecraft.font, px, py, 9, waypoint.color(), waypoint.initial(), alpha);
@@ -990,6 +1009,20 @@ public final class MinimapRenderer {
    }
 
    /** Линия маршрута на миникарте: тёмная подложка и цвет способа передвижения, неизвестная местность — пунктиром. */
+   /** Markers go through the 3D minimap's Voxy camera instead of the flat top-down mapping. */
+   private static boolean projected3D;
+
+   /** Screen spot of a world point on the minimap, or null when the 3D camera cannot see it (behind the camera). */
+   private static double[] place(MinimapRenderer.View view, double x, double y, double z) {
+      if (!projected3D) {
+         double dx = x - renderPx;
+         double dz = z - renderPz;
+         return new double[]{view.exactX(dx, dz), view.exactY(dx, dz)};
+      }
+      double[] ndc = WindowMapRenderer.project(WindowMapRenderer.MINIMAP, x, Double.isFinite(y) ? y : renderPy, z);
+      return ndc == null ? null : new double[]{view.screenX() + (ndc[0] + 1.0) * 0.5 * view.size(), view.screenY() + (1.0 - ndc[1]) * 0.5 * view.size()};
+   }
+
    /** The route line on the 3D minimap: each point goes through the minimap's Voxy camera. */
    private static void drawRoute3D(GuiGraphicsExtractor g, MinimapRenderer.View view) {
       if (!dev.aell.voxymapaddon.client.nav.Navigator.active()) {

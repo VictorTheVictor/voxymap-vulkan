@@ -652,7 +652,7 @@
   "screen.voxymapaddon.settings.waypointrange.desc": "Дальше этого расстояния метки в мире не рисуются.",
   "screen.voxymapaddon.settings.waypointbeams.desc": "Рисует над метками световые лучи, чтобы их было видно издалека.",
   "screen.voxymapaddon.settings.minimap.desc": "Маленькая карта в углу экрана во время игры.",
-  "screen.voxymapaddon.settings.minimap3d.desc": "Миникарта показывает 3D-рельеф Voxy с наклонной камеры над вами. Метки мобов и точек пути пока скрыты. Нужен Voxy и выключенные шейдеры.",
+  "screen.voxymapaddon.settings.minimap3d.desc": "Миникарта показывает 3D-рельеф Voxy с наклонной камеры над вами. Нужен Voxy и выключенные шейдеры.",
   "screen.voxymapaddon.settings.minimaprotate.desc": "Миникарта поворачивается вместе со взглядом, вверху всегда то, куда вы смотрите.",
   "screen.voxymapaddon.settings.minimapmove.desc": "Перетащите миникарту мышью на нужное место на экране.",
   "screen.voxymapaddon.settings.minimapzoom.desc": "Во сколько раз приближена миникарта. Меняется и клавишами из раздела «Клавиши».",

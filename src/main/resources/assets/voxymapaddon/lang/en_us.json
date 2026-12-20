@@ -652,7 +652,7 @@
   "screen.voxymapaddon.settings.waypointrange.desc": "Waypoints farther than this are not drawn in the world.",
   "screen.voxymapaddon.settings.waypointbeams.desc": "Draws light beams above waypoints so they can be seen from afar.",
   "screen.voxymapaddon.settings.minimap.desc": "A small map in the corner of the screen while you play.",
-  "screen.voxymapaddon.settings.minimap3d.desc": "The minimap shows Voxy's 3D terrain from a tilted camera above you. Mob and waypoint markers are hidden while it is on. Needs Voxy and no shader pack.",
+  "screen.voxymapaddon.settings.minimap3d.desc": "The minimap shows Voxy's 3D terrain from a tilted camera above you. Needs Voxy and no shader pack.",
   "screen.voxymapaddon.settings.minimaprotate.desc": "The minimap turns with your view, so the top is where you look.",
   "screen.voxymapaddon.settings.minimapmove.desc": "Drag the minimap with the mouse to the place you want on screen.",
   "screen.voxymapaddon.settings.minimapzoom.desc": "How much the minimap is magnified. Also changed with the keys in the Keys section.",

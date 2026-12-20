@@ -49,8 +49,8 @@ public final class Navigator {
    static final long REPLAN_COOLDOWN_NANOS = 8_000_000_000L;
    static final int CAPABILITY_CHECK_TICKS = 40;
    /** Quiet refresh from where the player is now: only after this far AND this long since the last plan. */
-   static final double REFRESH_MOVE_BLOCKS = 64.0;
-   static final long REFRESH_COOLDOWN_NANOS = 30_000_000_000L;
+   static final double REFRESH_MOVE_BLOCKS = 32.0;
+   static final long REFRESH_COOLDOWN_NANOS = 10_000_000_000L;
    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(runnable -> {
       Thread thread = new Thread(runnable, "VoxyMap route");
       thread.setDaemon(true);
