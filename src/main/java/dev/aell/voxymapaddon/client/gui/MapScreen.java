@@ -930,6 +930,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          }
 
          VoxyMapCameraController.topDown(this.topDownBlend);
+         VoxyMapCameraController.collision(!this.foreignView());
          VoxyMapCameraController.update(this.minecraft, this.viewCenterX, this.viewCenterY, this.viewCenterZ, this.viewYaw, this.viewPitch, this.blocksPerPixel);
          this.updateCameraBasis();
       } else {
@@ -1330,22 +1331,27 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       var font = this.minecraft.font;
       int gap = 4;
       int pad = 8;
+      // the box keeps one size: "ETA: <time>" (dots while it is worked out); what is going on is written under it
       String eta;
+      String note = null;
       var status = dev.aell.voxymapaddon.client.nav.Navigator.status();
       var progress = dev.aell.voxymapaddon.client.nav.Navigator.progress();
       var route = dev.aell.voxymapaddon.client.nav.Navigator.current();
+      String etaLabel = Component.translatable("screen.voxymapaddon.route.eta_label").getString();
       if (status == dev.aell.voxymapaddon.client.nav.Navigator.Status.PLANNING || route == null) {
-         eta = Component.translatable("screen.voxymapaddon.route.planning").getString();
+         eta = etaLabel + " " + ".".repeat(1 + (int)(System.currentTimeMillis() / 400L % 3L));
+         note = Component.translatable("screen.voxymapaddon.route.planning").getString();
       } else {
          double seconds = progress != null ? progress.remainingSeconds() : route.seconds();
          eta = Component.translatable("screen.voxymapaddon.route.eta", dev.aell.voxymapaddon.client.nav.RouteText.eta(seconds)).getString();
+         if (dev.aell.voxymapaddon.client.nav.Navigator.landFallback() && dev.aell.voxymapaddon.client.nav.Navigator.style() == dev.aell.voxymapaddon.client.nav.Navigator.Style.WALK) {
+            note = Component.translatable("screen.voxymapaddon.route.no_land").getString();
+         }
       }
-      String note = dev.aell.voxymapaddon.client.nav.Navigator.landFallback() && dev.aell.voxymapaddon.client.nav.Navigator.style() == dev.aell.voxymapaddon.client.nav.Navigator.Style.WALK
-         ? Component.translatable("screen.voxymapaddon.route.no_land").getString()
-         : null;
       int buttonsW = ROUTE_STYLES.length * ROUTE_BUTTON + (ROUTE_STYLES.length - 1) * gap;
-      int w = Math.max(buttonsW, Math.max(font.width(eta), note == null ? 0 : font.width(note))) + pad * 2;
-      int h = pad + ROUTE_BUTTON + 6 + 9 + (note == null ? 0 : 11) + pad - 2;
+      String widest = Component.translatable("screen.voxymapaddon.route.eta", dev.aell.voxymapaddon.client.nav.RouteText.eta(99 * 3600 + 59 * 60)).getString();
+      int w = Math.max(buttonsW, Math.max(font.width(widest), font.width(etaLabel + " ..."))) + pad * 2;
+      int h = pad + ROUTE_BUTTON + 6 + 9 + pad - 2;
       int x = alignRight ? anchorX - w : anchorX;
       if (st.vanilla()) {
          st.popup(g, x, y, w, h, 1.0F);
@@ -1380,9 +1386,14 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       }
 
       int ty = by + ROUTE_BUTTON + 6;
-      g.text(font, eta, x + (w - font.width(eta)) / 2, ty, tc(dev.aell.voxymapaddon.client.ui.style.UiStyle.Role.TEXT));
+      // dots grow from a fixed start, so the label does not shuffle sideways as they tick
+      int ex = route == null || status == dev.aell.voxymapaddon.client.nav.Navigator.Status.PLANNING
+         ? x + (w - font.width(etaLabel + " ...")) / 2
+         : x + (w - font.width(eta)) / 2;
+      g.text(font, eta, ex, ty, tc(dev.aell.voxymapaddon.client.ui.style.UiStyle.Role.TEXT));
       if (note != null) {
-         g.text(font, note, x + (w - font.width(note)) / 2, ty + 11, tc(dev.aell.voxymapaddon.client.ui.style.UiStyle.Role.FAINT));
+         int nx = alignRight ? x + w - font.width(note) : x;
+         g.text(font, note, nx, y + h + 4, 0xFFE8E8E8);
       }
    }
 
@@ -2211,6 +2222,8 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          this.viewCenterX = cx;
          this.viewCenterY = cy;
          this.viewCenterZ = cz;
+         // the centre now comes from where the camera really is, ground lift included
+         VoxyMapCameraController.absorbLift();
       }
    }
 
@@ -2261,6 +2274,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       this.viewCenterZ = z;
       this.blocksPerPixel = Math.exp((lo + hi) * 0.5);
       this.zoomTarget = Double.NaN;
+      VoxyMapCameraController.absorbLift();
       this.syncWorldCamera();
    }
 
@@ -5797,6 +5811,9 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       }
    }
 
+   /** Most ground a pan may cover per pixel of mouse travel, in multiples of the scale at the screen centre. */
+   private static final double PAN_HORIZON_CAP = 4.0;
+
    public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
       if (this.modeBar.mouseDragged(event.x(), event.y())) {
          return true;
@@ -5849,8 +5866,11 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
             double dx = anchor.x - current.x;
             double dz = anchor.z - current.z;
             double distance = Math.hypot(dx, dz);
-            if (distance > 1536.0) {
-               double scale = 1536.0 / distance;
+            // near the horizon one pixel covers more and more ground: cap the pan speed (as Google Earth does) at a few
+            // times the scale at the screen centre, so a grab near the horizon slides instead of flinging the view
+            double cap = Math.min(1536.0, Math.max(1.0, Math.hypot(deltaX, deltaY) * this.blocksPerPixel * PAN_HORIZON_CAP));
+            if (distance > cap) {
+               double scale = cap / distance;
                dx *= scale;
                dz *= scale;
             }

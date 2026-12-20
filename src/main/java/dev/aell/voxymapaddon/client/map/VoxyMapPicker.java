@@ -62,6 +62,74 @@ public final class VoxyMapPicker {
       }
    }
 
+   /** How far above the blocks under it the map camera has to stay. */
+   public static final double CAMERA_CLEARANCE = 2.5;
+   /** Free air a spot needs above the camera's feet to count as open: small caves and gaps in builds do not. */
+   private static final int OPEN_AIR = 12;
+   private static final java.util.concurrent.atomic.AtomicBoolean CLEARANCE_BUSY = new java.util.concurrent.atomic.AtomicBoolean();
+
+   /**
+    * Lowest height the map camera may take at x/z when it would sit at y: the blocks right around the camera decide,
+    * not the top of the column, so holes in builds and stray blocks at the height limit do not throw it. Scans up from
+    * just below the camera to the first opening with {@link #OPEN_AIR} blocks of air across a 3×3 patch of columns
+    * and returns that opening's floor plus {@link #CAMERA_CLEARANCE}. Null when Voxy cannot answer or a query is running.
+    */
+   public static CompletableFuture<Double> cameraFloorAsync(double x, double y, double z, int minBlockY, int maxBlockYExclusive) {
+      net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+      WorldIdentifier worldId = !VoxyPresence.voxy() || mc.level == null ? null : WorldIdentifier.of(mc.level);
+      if (worldId == null || !CLEARANCE_BUSY.compareAndSet(false, true)) {
+         return null;
+      }
+      return CompletableFuture.supplyAsync(() -> {
+         try {
+            return cameraFloor(worldId, x, y, z, minBlockY, maxBlockYExclusive);
+         } finally {
+            CLEARANCE_BUSY.set(false);
+         }
+      }, PICKER_EXECUTOR);
+   }
+
+   private static Double cameraFloor(WorldIdentifier worldId, double x, double y, double z, int minBlockY, int maxBlockYExclusive) {
+      int start = (int)Math.floor(y - CAMERA_CLEARANCE);
+      if (start >= maxBlockYExclusive) {
+         return Double.NEGATIVE_INFINITY;
+      }
+      WorldEngine engine = VoxySectionBridge.liveEngine(worldId);
+      if (engine == null || !VoxySectionBridge.holdRef(engine)) {
+         return null;
+      }
+      try (VoxyMapPicker.SectionReader reader = new VoxyMapPicker.SectionReader(engine, minBlockY, maxBlockYExclusive)) {
+         int bx = (int)Math.floor(x);
+         int bz = (int)Math.floor(z);
+         int floor = Math.max(start, minBlockY);
+         int run = 0;
+         boolean blocked = false;
+         for (int b = floor; b < maxBlockYExclusive + OPEN_AIR && run < OPEN_AIR; b++) {
+            boolean solid = false;
+            for (int dz = -1; dz <= 1 && !solid; dz++) {
+               for (int dx = -1; dx <= 1 && !solid; dx++) {
+                  int cx = bx + dx;
+                  int cz = bz + dz;
+                  solid = reader.occupied(cx, b, cz) && !NetherRoofController.isHiddenForMapPick(cx, b, cz);
+               }
+            }
+            if (solid) {
+               run = 0;
+               blocked = true;
+               floor = b + 1;
+            } else {
+               run++;
+            }
+         }
+         // nothing in the way: no floor, so a later, lower camera is not pushed back up to where this one was asked
+         return blocked ? floor + CAMERA_CLEARANCE : Double.NEGATIVE_INFINITY;
+      } catch (LinkageError | RuntimeException e) {
+         return null;
+      } finally {
+         VoxySectionBridge.dropRef(engine);
+      }
+   }
+
    public record Hit(double x, double y, double z, int blockX, int blockY, int blockZ, Direction face) {
    }
 

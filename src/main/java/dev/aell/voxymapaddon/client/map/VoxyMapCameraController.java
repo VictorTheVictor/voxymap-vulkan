@@ -43,16 +43,88 @@ public final class VoxyMapCameraController {
       return topDown;
    }
 
+   /** Keep the camera out of the ground (off for flat 2D and for other worlds of a server, where Voxy has no data). */
+   private static boolean collision = true;
+   /** How far the camera is raised to stay above the ground, eased toward {@link #liftTarget}. */
+   private static double lift;
+   private static double liftTarget;
+   /** Lowest camera height found by the last ground query, and where it was asked. */
+   private static double floorY = Double.NEGATIVE_INFINITY;
+   private static double floorX = Double.NaN;
+   private static double floorZ = Double.NaN;
+   private static double floorAskedY = Double.NaN;
+   private static long liftNanos;
+
+   public static void collision(boolean on) {
+      collision = on;
+      if (!on) {
+         absorbLift();
+      }
+   }
+
+   /** The map centre was just taken from where the camera really is (lift included): start over from no lift. */
+   public static void absorbLift() {
+      lift = 0.0;
+      liftTarget = 0.0;
+      floorY = Double.NEGATIVE_INFINITY;
+      floorX = Double.NaN;
+   }
+
+   public static double lift() {
+      return lift;
+   }
+
+   /** Ask (in the background) how low the camera may go here, and ease the lift toward that. */
+   private static void updateLift(Minecraft minecraft, double camX, double camY, double camZ) {
+      long now = System.nanoTime();
+      double dt = liftNanos == 0L ? 0.016 : Math.min(0.1, (now - liftNanos) / 1.0E9);
+      liftNanos = now;
+      if (!collision) {
+         lift = 0.0;
+         return;
+      }
+      boolean moved = !(Math.abs(camX - floorX) < 0.5 && Math.abs(camZ - floorZ) < 0.5 && Math.abs(camY - floorAskedY) < 0.5);
+      if (moved) {
+         var query = VoxyMapPicker.cameraFloorAsync(camX, camY, camZ, minecraft.level.getMinY(), minecraft.level.getMinY() + minecraft.level.getHeight());
+         if (query != null) {
+            double ax = camX;
+            double ay = camY;
+            double az = camZ;
+            query.thenAccept(found -> minecraft.execute(() -> {
+               if (found != null) {
+                  floorY = found;
+                  floorX = ax;
+                  floorZ = az;
+                  floorAskedY = ay;
+               }
+            }));
+         }
+      }
+      double target = Double.isFinite(floorY) ? Math.max(0.0, floorY - camY) : 0.0;
+      if (dev.aell.voxymapaddon.client.debug.FrameProbe.ON && Math.abs(target - liftTarget) > 0.5) {
+         dev.aell.voxymapaddon.client.VoxyMapClient.LOGGER.info("[probe] camera lift {} (camera y {}, floor {})", String.format("%.1f", target), String.format("%.1f", camY), String.format("%.1f", floorY));
+      }
+      liftTarget = target;
+      // up quickly (no seeing through the ground), down gently
+      double rate = liftTarget > lift ? 18.0 : 4.0;
+      lift += (liftTarget - lift) * Math.min(1.0, dt * rate);
+      if (Math.abs(lift - liftTarget) < 0.01) {
+         lift = liftTarget;
+      }
+   }
+
    public static void update(Minecraft minecraft, double centerX, double centerY, double centerZ, double yawRadians, double pitchControl, double blocksPerPixel) {
       if (minecraft != null && minecraft.level != null && minecraft.player != null) {
          boolean endDimension = "minecraft:the_end".equals(minecraft.level.dimension().identifier().toString());
          VoxyMapCameraController.Pose pose = pose(endDimension, centerX, centerY, centerZ, yawRadians, pitchControl, blocksPerPixel, topDown);
+         updateLift(minecraft, pose.x(), pose.y(), pose.z());
+         // the whole view rises with the lift (camera and the point it looks at), so the picture keeps its angle
          cameraX = pose.x();
-         cameraY = pose.y();
+         cameraY = pose.y() + lift;
          cameraZ = pose.z();
          fov = pose.fov();
          VoxyMapCameraController.centerX = centerX;
-         VoxyMapCameraController.centerY = centerY;
+         VoxyMapCameraController.centerY = centerY + lift;
          VoxyMapCameraController.centerZ = centerZ;
          cameraYaw = pose.yaw();
          cameraPitch = pose.pitch();
