@@ -626,6 +626,14 @@ public final class WaypointPanel {
                WaypointManager.Waypoint wp = e.waypoint();
                this.hits.add(new Hit(yesX, ry, yesX + ICON_W, ry + ITEM_H, () -> {
                   this.confirmId = null;
+                  // the row below takes over the selection (the one above when the last row goes), as in a file list
+                  int at = this.view.indexOf(e);
+                  String nextId = null;
+                  if (at >= 0 && at + 1 < this.view.size()) {
+                     nextId = this.view.get(at + 1).id();
+                  } else if (at > 0) {
+                     nextId = this.view.get(at - 1).id();
+                  }
                   if (e.kind() == Kind.MAP_MARK) {
                      this.host.deleteMapMark(e.ref());
                   } else if (wp != null) {
@@ -633,6 +641,15 @@ public final class WaypointPanel {
                   }
 
                   this.refresh();
+                  if (nextId != null) {
+                     int next = this.indexOf(nextId);
+                     if (next >= 0) {
+                        Entry pick = this.view.get(next);
+                        this.host.selectObject(pick);
+                        this.host.centerEntry(pick);
+                        this.revealSelected(false);
+                     }
+                  }
                }, null));
                this.hits.add(new Hit(noX, ry, noX + ICON_W, ry + ITEM_H, () -> this.confirmId = null, null));
                this.hits.add(new Hit(rx, ry, rx + rw, ry + ITEM_H, () -> this.confirmId = null, null));

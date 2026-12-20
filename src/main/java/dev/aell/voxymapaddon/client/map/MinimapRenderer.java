@@ -112,6 +112,7 @@ public final class MinimapRenderer {
 
    public static void extract(GuiGraphicsExtractor g, Minecraft minecraft) {
       hudHookFired = true;
+      dev.aell.voxymapaddon.client.debug.FrameProbe.frame();
       if (VoxyMapSettings.minimapEnabled()
          && ServerRules.minimapAllowed()
          && minecraft.level != null
@@ -232,7 +233,11 @@ public final class MinimapRenderer {
             screenX, screenY, displaySize, screenX + displaySize / 2, screenY + displaySize / 2, scale, Math.cos(rotation), Math.sin(rotation), circle
          );
          drawBackground(g, view);
+         long t3d = System.nanoTime();
          boolean voxy3d = VoxyMapSettings.minimap3D() && drawVoxyTerrain(g, minecraft, view, player, worldRadius);
+         if (voxy3d) {
+            dev.aell.voxymapaddon.client.debug.FrameProbe.minimap(System.nanoTime() - t3d);
+         }
          if (!voxy3d) {
             drawTerrain(g, view, player, blitRadius, rotation);
          }

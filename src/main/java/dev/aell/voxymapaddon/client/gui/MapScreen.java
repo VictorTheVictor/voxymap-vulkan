@@ -1235,10 +1235,10 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
     * ближние сверху. Щелчок по строке скрывает игрока (или NPC) с карты — ник зачёркнут, повторный щелчок возвращает;
     * правый щелчок — карта к игроку.
     */
-   private void drawPlayerList(GuiGraphicsExtractor g, int mouseX, int mouseY, int anchorX, int y, boolean alignRight) {
+   private int drawPlayerList(GuiGraphicsExtractor g, int mouseX, int mouseY, int anchorX, int y, boolean alignRight) {
       this.playerListRows.clear();
       if (this.minecraft.level == null || this.minecraft.player == null) {
-         return;
+         return y;
       }
 
       var self = this.minecraft.player;
@@ -1296,6 +1296,134 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
 
          this.playerListRows.add(new Object[]{p.getUUID(), x, ry, w, rowH});
       }
+
+      return y + h;
+   }
+
+   // ------------------------------------------------------------------ route modes under the player list
+
+   private static final int ROUTE_BUTTON = 22;
+   private static final dev.aell.voxymapaddon.client.nav.Navigator.Style[] ROUTE_STYLES = dev.aell.voxymapaddon.client.nav.Navigator.Style.values();
+   private final int[] routeButtonX = new int[ROUTE_STYLES.length];
+   private int routeButtonY = Integer.MIN_VALUE;
+   private int routeTipIndex = -1;
+   private final dev.aell.voxymapaddon.client.ui.Fx routeFx = new dev.aell.voxymapaddon.client.ui.Fx();
+
+   private static dev.aell.voxymapaddon.client.ui.style.Icons routeIcon(dev.aell.voxymapaddon.client.nav.Navigator.Style style) {
+      return switch (style) {
+         case WALK -> dev.aell.voxymapaddon.client.ui.style.Icons.WALK;
+         case SWIM -> dev.aell.voxymapaddon.client.ui.style.Icons.SWIM;
+         case RAIL -> dev.aell.voxymapaddon.client.ui.style.Icons.RAIL;
+      };
+   }
+
+   /** Walk / swim / rail buttons and the time left; only while a route is being followed. */
+   private void drawRouteModes(GuiGraphicsExtractor g, int mouseX, int mouseY, int anchorX, int y, boolean alignRight) {
+      this.routeButtonY = Integer.MIN_VALUE;
+      this.routeTipIndex = -1;
+      if (!dev.aell.voxymapaddon.client.nav.Navigator.active()) {
+         return;
+      }
+
+      this.routeFx.frame();
+      var st = ui();
+      var font = this.minecraft.font;
+      int gap = 4;
+      int pad = 8;
+      String eta;
+      var status = dev.aell.voxymapaddon.client.nav.Navigator.status();
+      var progress = dev.aell.voxymapaddon.client.nav.Navigator.progress();
+      var route = dev.aell.voxymapaddon.client.nav.Navigator.current();
+      if (status == dev.aell.voxymapaddon.client.nav.Navigator.Status.PLANNING || route == null) {
+         eta = Component.translatable("screen.voxymapaddon.route.planning").getString();
+      } else {
+         double seconds = progress != null ? progress.remainingSeconds() : route.seconds();
+         eta = Component.translatable("screen.voxymapaddon.route.eta", dev.aell.voxymapaddon.client.nav.RouteText.eta(seconds)).getString();
+      }
+      String note = dev.aell.voxymapaddon.client.nav.Navigator.landFallback() && dev.aell.voxymapaddon.client.nav.Navigator.style() == dev.aell.voxymapaddon.client.nav.Navigator.Style.WALK
+         ? Component.translatable("screen.voxymapaddon.route.no_land").getString()
+         : null;
+      int buttonsW = ROUTE_STYLES.length * ROUTE_BUTTON + (ROUTE_STYLES.length - 1) * gap;
+      int w = Math.max(buttonsW, Math.max(font.width(eta), note == null ? 0 : font.width(note))) + pad * 2;
+      int h = pad + ROUTE_BUTTON + 6 + 9 + (note == null ? 0 : 11) + pad - 2;
+      int x = alignRight ? anchorX - w : anchorX;
+      if (st.vanilla()) {
+         st.popup(g, x, y, w, h, 1.0F);
+      } else {
+         dev.aell.voxymapaddon.client.ui.Shape.fill(g, x, y, w, h, 6, dev.aell.voxymapaddon.client.ui.Ui.PANEL);
+         dev.aell.voxymapaddon.client.ui.Shape.stroke(g, x, y, w, h, 6, 1.0F, dev.aell.voxymapaddon.client.ui.Ui.EDGE);
+      }
+
+      int bx = x + (w - buttonsW) / 2;
+      int by = y + pad;
+      this.routeButtonY = by;
+      var current = dev.aell.voxymapaddon.client.nav.Navigator.style();
+      for (int i = 0; i < ROUTE_STYLES.length; i++) {
+         var style = ROUTE_STYLES[i];
+         int cx = bx + i * (ROUTE_BUTTON + gap);
+         this.routeButtonX[i] = cx;
+         boolean over = mouseX >= cx && mouseX < cx + ROUTE_BUTTON && mouseY >= by && mouseY < by + ROUTE_BUTTON;
+         if (over) {
+            this.routeTipIndex = i;
+         }
+         float hv = st.ease(this.routeFx, style, over ? 1.0F : 0.0F, dev.aell.voxymapaddon.client.ui.Ui.HOVER_MS);
+         float act = st.ease(this.routeFx, "a-" + style, style == current ? 1.0F : 0.0F, dev.aell.voxymapaddon.client.ui.Ui.SLIDE_MS);
+         boolean enabled = style != dev.aell.voxymapaddon.client.nav.Navigator.Style.RAIL;
+         var icon = routeIcon(style);
+         if (st.vanilla()) {
+            st.iconButton(g, cx, by, ROUTE_BUTTON, ROUTE_BUTTON, icon, hv, act, enabled, 1.0F);
+         } else {
+            st.button(g, cx, by, ROUTE_BUTTON, ROUTE_BUTTON, hv, act, enabled, 1.0F);
+            int size = dev.aell.voxymapaddon.client.ui.style.Icons.SIZE;
+            icon.draw(g, cx + (ROUTE_BUTTON - size) / 2, by + (ROUTE_BUTTON - size) / 2, st.labelColor(hv, act, enabled));
+         }
+      }
+
+      int ty = by + ROUTE_BUTTON + 6;
+      g.text(font, eta, x + (w - font.width(eta)) / 2, ty, tc(dev.aell.voxymapaddon.client.ui.style.UiStyle.Role.TEXT));
+      if (note != null) {
+         g.text(font, note, x + (w - font.width(note)) / 2, ty + 11, tc(dev.aell.voxymapaddon.client.ui.style.UiStyle.Role.FAINT));
+      }
+   }
+
+   private void drawRouteModeTip(GuiGraphicsExtractor g) {
+      if (this.routeTipIndex < 0) {
+         return;
+      }
+      var style = ROUTE_STYLES[this.routeTipIndex];
+      String text = Component.translatable("screen.voxymapaddon.route.style." + style.name().toLowerCase(java.util.Locale.ROOT)).getString();
+      var st = ui();
+      var font = this.minecraft.font;
+      int pad = st.vanilla() ? 4 : 5;
+      int w = font.width(text) + pad * 2;
+      int h = 16;
+      int tx = Math.max(4, Math.min(this.width - w - 4, this.routeButtonX[this.routeTipIndex] + ROUTE_BUTTON / 2 - w / 2));
+      int ty = this.routeButtonY + ROUTE_BUTTON + 4;
+      if (st.vanilla()) {
+         st.popup(g, tx, ty, w, h, 1.0F);
+      } else {
+         st.tooltip(g, tx, ty, w, h, 1.0F);
+      }
+      st.text(g, font, text, tx + pad, ty + 4, st.color(dev.aell.voxymapaddon.client.ui.style.UiStyle.Role.TEXT), 1.0F);
+   }
+
+   private boolean routeModeClick(double mouseX, double mouseY) {
+      if (this.routeButtonY == Integer.MIN_VALUE || mouseY < this.routeButtonY || mouseY >= this.routeButtonY + ROUTE_BUTTON) {
+         return false;
+      }
+      for (int i = 0; i < ROUTE_STYLES.length; i++) {
+         int cx = this.routeButtonX[i];
+         if (mouseX >= cx && mouseX < cx + ROUTE_BUTTON) {
+            ui().click();
+            if (ROUTE_STYLES[i] == dev.aell.voxymapaddon.client.nav.Navigator.Style.RAIL) {
+               this.showTransientMessage(Component.translatable("screen.voxymapaddon.route.rail_soon"));
+            } else {
+               dev.aell.voxymapaddon.client.nav.Navigator.setStyle(ROUTE_STYLES[i]);
+            }
+            return true;
+         }
+      }
+      return false;
    }
 
    /** goTo — правый щелчок: меню игрока (фокус, показать на карте, скрыть); левый — скрыть/вернуть игрока на карте. */
@@ -2930,14 +3058,23 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
 
       boolean tabDown = dev.aell.voxymapaddon.client.map.MinimapHeads.isTabDown(this.minecraft);
       VoxyMapSettings.MapPlayerListMode listMode = VoxyMapSettings.mapPlayerListPosition();
+      boolean routeRight = listMode.rightSide() && listMode.shown(tabDown);
+      int routeTop = routeRight ? rightTop : leftTop;
       if (listMode.shown(tabDown) && live) {
          if (listMode.rightSide()) {
-            this.drawPlayerList(g, mouseX, mouseY, this.width - 12, rightTop, true);
+            routeTop = this.drawPlayerList(g, mouseX, mouseY, this.width - 12, rightTop, true) + 6;
          } else {
-            this.drawPlayerList(g, mouseX, mouseY, 12, leftTop, false);
+            routeTop = this.drawPlayerList(g, mouseX, mouseY, 12, leftTop, false) + 6;
          }
       } else {
          this.playerListRows.clear();
+      }
+
+      if (live && !this.uiHidden) {
+         this.drawRouteModes(g, mouseX, mouseY, routeRight ? this.width - 12 : 12, routeTop, routeRight);
+      } else {
+         this.routeButtonY = Integer.MIN_VALUE;
+         this.routeTipIndex = -1;
       }
 
       if (!this.settingsOpen && VoxyMapSettings.zoomButtonsShown()) {
@@ -2970,6 +3107,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       if (!this.helpOpen && !this.settingsOpen && this.contextMenu.isOpen() == false) {
          g.nextStratum();
          this.toolbar.renderTooltip(g, this.width, this.height);
+         this.drawRouteModeTip(g);
       }
    }
 
@@ -3838,9 +3976,27 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          this.deletedWaypoint = selected;
          this.deletedWaypointWorldId = worldId;
          this.undoDeleteUntilNanos = System.nanoTime() + 8000000000L;
+         // the next waypoint (the previous one after the last) takes over the card instead of the card closing
+         java.util.List<WaypointManager.Waypoint> all = WaypointManager.forWorld(worldId);
+         int at = -1;
+         for (int i = 0; i < all.size(); i++) {
+            if (all.get(i).id().equals(selected.id())) {
+               at = i;
+               break;
+            }
+         }
+         WaypointManager.Waypoint next = at < 0 ? null : at + 1 < all.size() ? all.get(at + 1) : at > 0 ? all.get(at - 1) : null;
          WaypointManager.remove(worldId, selected.id());
-         this.selectedWaypointId = null;
-         this.selectedObjectId = null;
+         if (next != null) {
+            this.selectedWaypointId = next.id();
+            this.selectedObjectId = waypointObjectId(next);
+            this.viewCenterX = next.x();
+            this.viewCenterZ = next.z();
+            this.stopFollowing();
+         } else {
+            this.selectedWaypointId = null;
+            this.selectedObjectId = null;
+         }
       }
    }
 
@@ -4214,6 +4370,9 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
                   this.showTransientMessage(Component.translatable("screen.voxymapaddon.context.copied", new Object[]{bx, by, bz}));
                }));
                items.add(new MapContextMenu.Item(Component.translatable("screen.voxymapaddon.context.shape"), true, () -> this.shapes.open(bx, bz)));
+               // map objects (villages, regions, borders...) will live in their own overlay layer: placeholder for now
+               items.add(new MapContextMenu.Item(Component.translatable("screen.voxymapaddon.context.add_object"), true,
+                  () -> this.showTransientMessage(Component.translatable("screen.voxymapaddon.context.add_object.soon"))));
                // телепорт — и в другое измерение своего мира (execute in); у другого мира сервера — нельзя, это другой сервер
                boolean otherWorld = this.foreignView() && this.viewedEntry.key().seedHash() != dev.aell.voxymapaddon.client.bobby.WorldKey.seedHash(this.minecraft.level);
                if (this.canTeleport() && !otherWorld) {
@@ -5377,6 +5536,10 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
 
       if (event.button() == 1 && this.selectedWaypoint() != null && this.isInsideWaypointCard(event.x(), event.y())) {
          return this.waypointCardClick(event.x(), event.y());
+      }
+
+      if (event.button() == 1 && !this.uiHidden && this.routeModeClick(event.x(), event.y())) {
+         return true;
       }
 
       if ((event.button() == 1 || event.button() == 3) && !this.uiHidden && this.playerListClick(event.x(), event.y(), event.button() == 3)) {

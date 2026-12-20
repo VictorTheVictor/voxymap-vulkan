@@ -37,6 +37,7 @@ public final class VoxyMapSettings {
    private static boolean classicControls = false;
    private static boolean ortho2D = false;
    private static boolean minimap3D = false;
+   private static dev.aell.voxymapaddon.client.nav.Navigator.Style routeStyle = dev.aell.voxymapaddon.client.nav.Navigator.Style.SWIM;
    private static double cameraSpeedMultiplier = 1.0;
    /** Сырые настройки интеграции с сервером (ключи по префиксам {@link ServerMapIntegration#settingsKeyPrefixes()}). */
    private static final Map<String, String> integrationProps = new ConcurrentHashMap<>();
@@ -227,6 +228,13 @@ public final class VoxyMapSettings {
          classicControls = readBoolean(properties.getProperty("classicControls"), classicControls);
          ortho2D = readBoolean(properties.getProperty("ortho2D"), ortho2D);
          minimap3D = readBoolean(properties.getProperty("minimap3D"), minimap3D);
+         try {
+            routeStyle = dev.aell.voxymapaddon.client.nav.Navigator.Style.valueOf(properties.getProperty("routeStyle", routeStyle.name()));
+         } catch (IllegalArgumentException ignored) {
+         }
+         if (routeStyle == dev.aell.voxymapaddon.client.nav.Navigator.Style.RAIL) {
+            routeStyle = dev.aell.voxymapaddon.client.nav.Navigator.Style.SWIM;
+         }
          cameraSpeedMultiplier = clamp(readDouble(properties.getProperty("cameraSpeedMultiplier"), cameraSpeedMultiplier), 0.25, 4.0);
          integrationProps.clear();
          List<String> integrationPrefixes = ServerMapIntegration.get().settingsKeyPrefixes();
@@ -383,6 +391,7 @@ public final class VoxyMapSettings {
       properties.setProperty("classicControls", Boolean.toString(classicControls));
       properties.setProperty("ortho2D", Boolean.toString(ortho2D));
       properties.setProperty("minimap3D", Boolean.toString(minimap3D));
+      properties.setProperty("routeStyle", routeStyle.name());
       properties.setProperty("cameraSpeedMultiplier", String.format(Locale.ROOT, "%.2f", cameraSpeedMultiplier));
       integrationProps.forEach(properties::setProperty);
       properties.setProperty("waypointsEnabled", Boolean.toString(waypointsEnabled));
@@ -486,6 +495,17 @@ public final class VoxyMapSettings {
    public static boolean minimap3D() {
       load();
       return minimap3D;
+   }
+
+   public static dev.aell.voxymapaddon.client.nav.Navigator.Style routeStyle() {
+      load();
+      return routeStyle;
+   }
+
+   public static void setRouteStyle(dev.aell.voxymapaddon.client.nav.Navigator.Style style) {
+      load();
+      routeStyle = style;
+      save();
    }
 
    public static void toggleMinimap3D() {

@@ -54,7 +54,7 @@ final class NavTerrain {
 
    /** Сетка по областям секций; null, если отменили или Voxy закрыл мир. Секция на ссылке движка. */
    NavGrid scan(BooleanSupplier cancelled) {
-      NavGrid grid = NavGrid.empty(this.area.originX(), this.area.originZ(), this.area.cell(), this.area.width(), this.area.depth());
+      NavGrid grid = NavGrid.reused(this.area.originX(), this.area.originZ(), this.area.cell(), this.area.width(), this.area.depth());
       int sectionBlocks = 32 << this.area.level();
       int firstX = Math.floorDiv(this.area.originX(), sectionBlocks);
       int firstZ = Math.floorDiv(this.area.originZ(), sectionBlocks);
@@ -180,8 +180,9 @@ final class NavTerrain {
 
    /** Нашлась ли в сетке хоть одна известная клетка. */
    static boolean anyKnown(NavGrid grid) {
-      for (byte kind : grid.kinds()) {
-         if (kind != NavKind.UNKNOWN) {
+      byte[] kinds = grid.kinds();
+      for (int i = 0, n = grid.cells(); i < n; i++) {
+         if (kinds[i] != NavKind.UNKNOWN) {
             return true;
          }
       }

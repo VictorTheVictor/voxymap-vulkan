@@ -224,8 +224,22 @@ final class Map2dStore {
 
    // ------------------------------------------------------------------------------------- кодирование
 
+   /**
+    * Scratch for the encoders, kept per thread: a 512² region needs 1 MB of raw bytes, and a fresh array that big each
+    * save is a "humongous" object for the G1 collector, whose clean-ups showed up as hitches every 10-20 s.
+    */
+   private static final ThreadLocal<byte[][]> RAW = ThreadLocal.withInitial(() -> new byte[1][0]);
+
+   private static byte[] scratch(int size) {
+      byte[][] holder = RAW.get();
+      if (holder[0].length < size) {
+         holder[0] = new byte[size];
+      }
+      return holder[0];
+   }
+
    private static byte[] encodePixels(int[] px, int side) {
-      byte[] raw = new byte[px.length * 4];
+      byte[] raw = scratch(px.length * 4);
       int n = px.length;
       for (int plane = 0; plane < 4; plane++) {
          int shift = 24 - plane * 8;
@@ -240,7 +254,7 @@ final class Map2dStore {
          }
       }
 
-      return deflate(raw);
+      return deflate(raw, px.length * 4);
    }
 
    private static int[] decodePixels(byte[] packed, int n) throws DataFormatException {
@@ -263,7 +277,7 @@ final class Map2dStore {
    }
 
    private static byte[] encodeShorts(short[] v, int side) {
-      byte[] raw = new byte[v.length * 2];
+      byte[] raw = scratch(v.length * 2);
       int n = v.length;
       for (int row = 0; row < n; row += side) {
          int prev = 0;
@@ -275,7 +289,7 @@ final class Map2dStore {
          }
       }
 
-      return deflate(raw);
+      return deflate(raw, v.length * 2);
    }
 
    private static short[] decodeShorts(byte[] packed, int n) throws DataFormatException {
@@ -294,12 +308,12 @@ final class Map2dStore {
       return v;
    }
 
-   private static byte[] deflate(byte[] raw) {
+   private static byte[] deflate(byte[] raw, int length) {
       Deflater deflater = new Deflater(4);
       try {
-         deflater.setInput(raw);
+         deflater.setInput(raw, 0, length);
          deflater.finish();
-         ByteArrayOutputStream out = new ByteArrayOutputStream(raw.length / 4 + 64);
+         ByteArrayOutputStream out = new ByteArrayOutputStream(length / 8 + 64);
          byte[] buf = new byte[65536];
          while (!deflater.finished()) {
             int len = deflater.deflate(buf);

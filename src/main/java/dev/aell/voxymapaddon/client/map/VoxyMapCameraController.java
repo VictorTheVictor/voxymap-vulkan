@@ -82,14 +82,14 @@ public final class VoxyMapCameraController {
       double desiredRange = dev.aell.voxymapaddon.client.compat.Clamp.clamp(blocksPerPixel * 210.0, closeUp ? 0.5 : 6.0, MAX_RANGE);
       double range;
       float poseFov;
+      // The camera really moves in when zooming, with a normal 70° lens. It used to stop 1024 blocks away (512 in the
+      // End) and only narrow the lens below that, so under ~zoom 5 everything was seen through a telephoto from a
+      // kilometre off: no visible perspective, and faces too close in depth for the depth buffer to tell apart.
       if (endDimension) {
          pitchDegrees = dev.aell.voxymapaddon.client.compat.Clamp.clamp((float)(30.0 + pitchControl * 32.0), 30.0F, 62.0F);
-         range = Math.max(512.0, desiredRange);
-         poseFov = dev.aell.voxymapaddon.client.compat.Clamp.clamp((float)(70.0 * desiredRange / range), minFov, 70.0F);
-      } else {
-         range = Math.max(1024.0, desiredRange);
-         poseFov = dev.aell.voxymapaddon.client.compat.Clamp.clamp((float)(70.0 * desiredRange / range), minFov, 70.0F);
       }
+      range = desiredRange;
+      poseFov = 70.0F;
 
       if (topDown > 0.0) {
          // Straight down through a long lens: the same ground span fills the screen, seen from far enough away that
@@ -173,7 +173,8 @@ public final class VoxyMapCameraController {
    }
 
    /**
-    * Ближняя плоскость отсечения для камеры карты. Камера висит от 1024 блоков от центра, а 24-битная глубина Voxy при
+    * Ближняя плоскость отсечения для камеры карты. (Camera distance now follows the zoom; this was written when it
+    * stayed 1024+ blocks away.) Камера висит от 1024 блоков от центра, а 24-битная глубина Voxy при
     * ближней плоскости 0.1 блока на таком расстоянии различает грани лишь через 1–5 блоков — они спорят и мигают при
     * движении камеры. Берём ~3% расстояния до центра, но не дальше зазора до верха мира (выше него рельефа нет).
     */

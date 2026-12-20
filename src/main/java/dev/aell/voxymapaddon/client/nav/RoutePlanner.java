@@ -35,11 +35,21 @@ public final class RoutePlanner {
    private static final int[] DZ = {0, 0, 1, -1, 1, -1, 1, -1};
    private static final double DIAGONAL = Math.sqrt(2.0);
 
+   private static float[] spareCost = new float[0];
+   private static int[] spareParent = new int[0];
+   private static final StateHeap spareHeap = new StateHeap(4096);
+
    private RoutePlanner() {
    }
 
    /** Маршрут по земле/воде или null (пути нет либо отменили). */
    public static Route plan(NavGrid grid, Capabilities caps, double startX, double startY, double startZ,
+                            double goalX, double goalY, double goalZ, BooleanSupplier cancelled) {
+      return plan(grid, caps, false, startX, startY, startZ, goalX, goalY, goalZ, cancelled);
+   }
+
+   /** {@code avoidWater}: on foot only, never into water (no swimming, no boat); null if land alone does not reach. */
+   public static Route plan(NavGrid grid, Capabilities caps, boolean avoidWater, double startX, double startY, double startZ,
                             double goalX, double goalY, double goalZ, BooleanSupplier cancelled) {
       int start = snap(grid, grid.cellX(startX), grid.cellZ(startZ));
       int goal = snap(grid, grid.cellX(goalX), grid.cellZ(goalZ));
@@ -47,15 +57,21 @@ public final class RoutePlanner {
          return null;
       }
       int width = grid.width();
-      int layers = caps.boat() ? 2 : 1;
+      int layers = caps.boat() && !avoidWater ? 2 : 1;
       int cells = width * grid.depth();
-      float[] cost = new float[cells * layers];
-      Arrays.fill(cost, Float.POSITIVE_INFINITY);
-      int[] parent = new int[cells * layers];
+      // arrays kept between plans (route worker thread only): no multi-megabyte garbage every few seconds
+      if (spareCost.length < cells * layers) {
+         spareCost = new float[cells * layers];
+         spareParent = new int[cells * layers];
+      }
+      float[] cost = spareCost;
+      Arrays.fill(cost, 0, cells * layers, Float.POSITIVE_INFINITY);
+      int[] parent = spareParent;
       int goalCellX = goal % width;
       int goalCellZ = goal / width;
       double scale = HEURISTIC_PER_BLOCK * grid.cell();
-      StateHeap open = new StateHeap(4096);
+      StateHeap open = spareHeap;
+      open.clear();
       int startState = start * layers;
       cost[startState] = 0.0F;
       parent[startState] = -1;
@@ -106,6 +122,9 @@ public final class RoutePlanner {
             int nextIndex = grid.index(nextX, nextZ);
             double length = grid.cell() * (diagonal ? DIAGONAL : 1.0);
             float edge = boat == 1 ? boatEdge(grid, index, nextIndex, length) : walkEdge(grid, index, nextIndex, length);
+            if (avoidWater && grid.kind(nextIndex) == NavKind.WATER) {
+               edge = Float.NaN;
+            }
             if (Float.isNaN(edge)) {
                continue;
             }

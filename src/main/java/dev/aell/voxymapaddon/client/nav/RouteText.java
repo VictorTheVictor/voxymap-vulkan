@@ -26,6 +26,19 @@ public final class RouteText {
          : Component.translatable("hud.voxymapaddon.route.unit.minutes", Long.toString(minutes));
    }
 
+   /** Time left for the route panel: seconds under a minute, minutes under an hour, then hours and minutes. */
+   public static Component eta(double seconds) {
+      long s = Math.max(0L, Math.round(seconds));
+      if (s < 60L) {
+         return Component.translatable("hud.voxymapaddon.route.unit.seconds", Long.toString(s));
+      }
+      long minutes = Math.round(s / 60.0);
+      if (minutes < 60L) {
+         return Component.translatable("hud.voxymapaddon.route.unit.minutes", Long.toString(minutes));
+      }
+      return Component.translatable("hud.voxymapaddon.route.unit.hours", Long.toString(minutes / 60L), Long.toString(minutes % 60L));
+   }
+
    public static Component mode(TravelMode mode) {
       return Component.translatable("hud.voxymapaddon.route.mode." + mode.key());
    }

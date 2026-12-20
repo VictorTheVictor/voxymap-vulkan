@@ -13,6 +13,10 @@ final class StateHeap {
       this.keys = new float[this.states.length];
    }
 
+   void clear() {
+      this.size = 0;
+   }
+
    boolean isEmpty() {
       return this.size == 0;
    }

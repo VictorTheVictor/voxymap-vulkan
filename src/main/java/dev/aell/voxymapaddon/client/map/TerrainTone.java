@@ -57,6 +57,12 @@ public final class TerrainTone {
 
    /** Высоты последней сетки, включая рамку сверху и слева: (w+1)^2 значений. */
    public int[] lastHeights;
+   private int bigCells = -1;
+   private int[] bigHeights;
+   private Profile[] bigProfiles;
+   private boolean[] bigFound;
+   private int[] bigFirstY;
+   private int[] bigPlane;
    /** Для каждой колонки: найден ли сплошной блок. */
    public boolean[] lastFound;
    /** Высота самого верхнего принятого блока колонки или Integer.MIN_VALUE, если принятых не было. */
@@ -207,7 +213,17 @@ public final class TerrainTone {
    public int[][] computeGrid(ShadeEnv env, ColumnSource src, int w, int only) {
       int stride = w + 1;
       int cells = w * w;
-      int[] heights = new int[stride * stride];
+      // whole regions (2D map background) reuse this writer's arrays; chunk-sized grids stay fresh (callers keep them)
+      boolean reuse = w >= 128;
+      if (reuse && this.bigCells != cells) {
+         this.bigCells = cells;
+         this.bigHeights = new int[stride * stride];
+         this.bigProfiles = new Profile[cells];
+         this.bigFound = new boolean[cells];
+         this.bigFirstY = new int[cells];
+         this.bigPlane = new int[cells];
+      }
+      int[] heights = reuse ? this.bigHeights : new int[stride * stride];
 
       // проход 0: рамка (строка над сеткой с углом и столбец слева); без данных - метка NO_HEIGHT
       for (int lx = -1; lx < w; lx++) {
@@ -219,9 +235,9 @@ public final class TerrainTone {
       }
 
       // проход 1: профили колонок и их высоты
-      Profile[] profiles = new Profile[cells];
-      boolean[] found = new boolean[cells];
-      int[] firstY = new int[cells];
+      Profile[] profiles = reuse ? this.bigProfiles : new Profile[cells];
+      boolean[] found = reuse ? this.bigFound : new boolean[cells];
+      int[] firstY = reuse ? this.bigFirstY : new int[cells];
       for (int lz = 0; lz < w; lz++) {
          for (int lx = 0; lx < w; lx++) {
             int cell = lz * w + lx;
@@ -234,7 +250,14 @@ public final class TerrainTone {
       }
 
       // проход 2: уклоны по готовым высотам и покраска
-      int[][] planes = newPlanes(env.levels(), cells, only);
+      int[][] planes;
+      if (reuse && only >= 0 && only < env.levels()) {
+         // the region writer copies this plane out at once: reuse it (every cell is written below)
+         planes = new int[env.levels()][];
+         planes[only] = this.bigPlane;
+      } else {
+         planes = newPlanes(env.levels(), cells, only);
+      }
       int emptyPixel = env.caveStart() != NO_CAVE ? CAVE_VOID_COLOR : VOID_COLOR;
       for (int lz = 0; lz < w; lz++) {
          for (int lx = 0; lx < w; lx++) {

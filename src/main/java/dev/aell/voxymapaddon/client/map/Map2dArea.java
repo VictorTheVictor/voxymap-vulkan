@@ -45,6 +45,31 @@ final class Map2dArea implements ColumnSource, BlockAndTintGetter {
    private final int gs;
    private final Holder<Biome>[] columnBiome;
    private final java.util.IdentityHashMap<ColorResolver, int[]> tints = new java.util.IdentityHashMap<>();
+   private final Scratch scratch;
+   private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
+
+   /** Per-thread arrays for the biome grid and tint caches; one area at a time uses them on a given thread. */
+   private static final class Scratch {
+      @SuppressWarnings("unchecked")
+      Holder<Biome>[] biomes = new Holder[0];
+      final java.util.ArrayList<int[]> tintPool = new java.util.ArrayList<>();
+      int tintsUsed;
+
+      int[] tints(int cells) {
+         if (this.tintsUsed == this.tintPool.size()) {
+            this.tintPool.add(new int[cells]);
+         }
+         int[] cache = this.tintPool.get(this.tintsUsed);
+         if (cache.length < cells) {
+            cache = new int[cells];
+            this.tintPool.set(this.tintsUsed, cache);
+         } else {
+            java.util.Arrays.fill(cache, 0, cells, 0);
+         }
+         this.tintsUsed++;
+         return cache;
+      }
+   }
 
    /** chunks — span×span чанков с углом (cx0, cz0), индекс (cz - cz0)·span + (cx - cx0); null — чанка нет. */
    Map2dArea(ClientLevel level, int x0, int z0, int cx0, int cz0, int span, Map2dChunks.Chunk[] chunks) {
@@ -66,9 +91,20 @@ final class Map2dArea implements ColumnSource, BlockAndTintGetter {
       this.gx0 = (cx0 << 4) - 1;
       this.gz0 = (cz0 << 4) - 1;
       this.gs = (span << 4) + 2;
-      @SuppressWarnings("unchecked")
-      Holder<Biome>[] grid = new Holder[this.gs * this.gs];
-      this.columnBiome = grid;
+      // region-sized areas reuse this thread's arrays (cleared here): ~1 MB each, fresh ones every region made the
+      // garbage collector pause the game every 10-20 s
+      Scratch scratch = SCRATCH.get();
+      int cells = this.gs * this.gs;
+      if (scratch.biomes.length < cells) {
+         @SuppressWarnings("unchecked")
+         Holder<Biome>[] grid = new Holder[cells];
+         scratch.biomes = grid;
+      } else {
+         java.util.Arrays.fill(scratch.biomes, 0, cells, null);
+      }
+      this.columnBiome = scratch.biomes;
+      this.scratch = scratch;
+      scratch.tintsUsed = 0;
    }
 
    private int gridIndex(int x, int z) {
@@ -252,7 +288,7 @@ final class Map2dArea implements ColumnSource, BlockAndTintGetter {
          return this.blend(pos, resolver);
       }
 
-      int[] cache = this.tints.computeIfAbsent(resolver, r -> new int[this.gs * this.gs]);
+      int[] cache = this.tints.computeIfAbsent(resolver, r -> this.scratch.tints(this.gs * this.gs));
       int color = cache[i];
       if (color == 0) {
          color = this.blend(pos, resolver);
