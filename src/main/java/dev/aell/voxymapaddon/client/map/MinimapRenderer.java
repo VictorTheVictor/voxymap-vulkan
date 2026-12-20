@@ -239,6 +239,7 @@ public final class MinimapRenderer {
          g.enableScissor(screenX, screenY, screenX + displaySize, screenY + displaySize);
          if (voxy3d) {
             // метки радара и точек пути рисуются плоской проекцией и в перспективе легли бы мимо: пока только сам игрок
+            drawRoute3D(g, view);
             drawSelf(g, minecraft, view);
          } else {
             drawChunkGrid(g, player, view, worldRadius);
@@ -989,6 +990,61 @@ public final class MinimapRenderer {
    }
 
    /** Линия маршрута на миникарте: тёмная подложка и цвет способа передвижения, неизвестная местность — пунктиром. */
+   /** The route line on the 3D minimap: each point goes through the minimap's Voxy camera. */
+   private static void drawRoute3D(GuiGraphicsExtractor g, MinimapRenderer.View view) {
+      if (!dev.aell.voxymapaddon.client.nav.Navigator.active()) {
+         return;
+      }
+
+      List<dev.aell.voxymapaddon.client.nav.Route.Point> line = dev.aell.voxymapaddon.client.nav.Navigator.polyline();
+      int n = line.size();
+      double[] sx = new double[n];
+      double[] sy = new double[n];
+      boolean[] ok = new boolean[n];
+      for (int i = 0; i < n; i++) {
+         dev.aell.voxymapaddon.client.nav.Route.Point p = line.get(i);
+         double y = Double.isFinite(p.y()) ? p.y() : renderPy;
+         double[] ndc = WindowMapRenderer.project(WindowMapRenderer.MINIMAP, p.x(), y + 0.5, p.z());
+         if (ndc != null) {
+            ok[i] = true;
+            sx[i] = view.screenX() + (ndc[0] + 1.0) * 0.5 * view.size();
+            sy[i] = view.screenY() + (1.0 - ndc[1]) * 0.5 * view.size();
+         }
+      }
+
+      for (int pass = 0; pass < 2; pass++) {
+         for (int i = 0; i + 1 < n; i++) {
+            if (ok[i] && ok[i + 1]) {
+               double[] clipped = view.circle()
+                  ? clipToCircle(sx[i], sy[i], sx[i + 1], sy[i + 1], view.centerX(), view.centerY(), view.radius() - 1.0)
+                  : clipToSquare(sx[i], sy[i], sx[i + 1], sy[i + 1], view.screenX(), view.screenY(), view.size());
+               if (clipped != null) {
+                  dev.aell.voxymapaddon.client.nav.Route.Point a = line.get(i);
+                  if (pass == 0) {
+                     drawThickLine(g, clipped, -1, 2, dev.aell.voxymapaddon.client.nav.RouteHud.COLOR_CASING, false);
+                  } else {
+                     drawThickLine(g, clipped, 0, 1, dev.aell.voxymapaddon.client.nav.RouteHud.color(a), a.unknown());
+                  }
+               }
+            }
+         }
+      }
+
+      dev.aell.voxymapaddon.client.nav.Navigator.Target target = dev.aell.voxymapaddon.client.nav.Navigator.target();
+      if (target != null) {
+         double ty = Double.isFinite(target.y()) ? target.y() : (n > 0 && Double.isFinite(line.getLast().y()) ? line.getLast().y() : renderPy);
+         double[] ndc = WindowMapRenderer.project(WindowMapRenderer.MINIMAP, target.x(), ty + 0.5, target.z());
+         if (ndc != null) {
+            int px = (int)Math.round(view.screenX() + (ndc[0] + 1.0) * 0.5 * view.size());
+            int py = (int)Math.round(view.screenY() + (1.0 - ndc[1]) * 0.5 * view.size());
+            if (view.contains(px, py)) {
+               drawDot(g, px, py, 2, dev.aell.voxymapaddon.client.nav.RouteHud.COLOR_CASING);
+               drawDot(g, px, py, 1, dev.aell.voxymapaddon.client.nav.RouteHud.COLOR_WALK);
+            }
+         }
+      }
+   }
+
    private static void drawRoute(GuiGraphicsExtractor g, MinimapRenderer.View view) {
       if (!dev.aell.voxymapaddon.client.nav.Navigator.active()) {
          return;

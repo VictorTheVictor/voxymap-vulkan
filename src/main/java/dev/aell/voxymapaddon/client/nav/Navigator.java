@@ -48,6 +48,9 @@ public final class Navigator {
    static final int OFF_ROUTE_TICKS = 40;
    static final long REPLAN_COOLDOWN_NANOS = 8_000_000_000L;
    static final int CAPABILITY_CHECK_TICKS = 40;
+   /** Quiet refresh from where the player is now: only after this far AND this long since the last plan. */
+   static final double REFRESH_MOVE_BLOCKS = 64.0;
+   static final long REFRESH_COOLDOWN_NANOS = 30_000_000_000L;
    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(runnable -> {
       Thread thread = new Thread(runnable, "VoxyMap route");
       thread.setDaemon(true);
@@ -69,6 +72,13 @@ public final class Navigator {
    private static long lastPlanNanos;
    private static boolean announced;
    private static boolean groundMissing;
+   /** A quiet re-plan is running: the current line stays shown and the HUD does not say "planning". */
+   private static boolean refreshing;
+   private static double planX;
+   private static double planZ;
+   /** The line from the player's place on the route to the goal (the part already walked is dropped). */
+   private static List<Route.Point> ahead;
+   private static Route aheadOf;
 
    private Navigator() {
    }
@@ -121,6 +131,9 @@ public final class Navigator {
       segmentHint = 0;
       offRouteTicks = 0;
       groundMissing = false;
+      refreshing = false;
+      ahead = null;
+      aheadOf = null;
    }
 
    public static boolean active() {
@@ -147,7 +160,26 @@ public final class Navigator {
    /** Точки основного маршрута для рисования на картах; пустой список, если маршрута нет. */
    public static List<Route.Point> polyline() {
       Route now = route;
-      return now == null ? List.of() : now.points();
+      if (now == null) {
+         return List.of();
+      }
+      List<Route.Point> trimmed = ahead;
+      return trimmed != null && aheadOf == now ? trimmed : now.points();
+   }
+
+   /** The route from the player's nearest point on it onwards: walked parts disappear from the maps. */
+   private static List<Route.Point> trim(Route line, RouteProgress.State state) {
+      List<Route.Point> points = line.points();
+      int segment = state.segment();
+      if (points.size() < 2 || segment < 0 || segment >= points.size() - 1) {
+         return points;
+      }
+      Route.Point a = points.get(segment);
+      double[] at = RouteProgress.pointAhead(line, segment, state.along(), 0.0);
+      java.util.ArrayList<Route.Point> out = new java.util.ArrayList<>(points.size() - segment);
+      out.add(new Route.Point(at[0], at[1], at[2], a.mode(), a.unknown()));
+      out.addAll(points.subList(segment + 1, points.size()));
+      return out;
    }
 
    public static List<Route.Point> alternativePolyline() {
@@ -203,13 +235,21 @@ public final class Navigator {
       }
       progress = RouteProgress.locate(route, player.getX(), player.getZ(), segmentHint);
       segmentHint = progress.segment();
-      boolean planning = status == Status.PLANNING;
+      ahead = trim(route, progress);
+      aheadOf = route;
+      boolean planning = status == Status.PLANNING || refreshing;
       double limit = route.flight() ? OFF_FLIGHT_BLOCKS : OFF_ROUTE_BLOCKS;
       offRouteTicks = !route.direct() && progress.offRoute() > limit ? offRouteTicks + 1 : 0;
       boolean cooled = System.nanoTime() - lastPlanNanos > REPLAN_COOLDOWN_NANOS;
       if (!planning && cooled && offRouteTicks > OFF_ROUTE_TICKS) {
          offRouteTicks = 0;
          plan(minecraft);
+      } else if (!planning
+         && !route.direct()
+         && System.nanoTime() - lastPlanNanos > REFRESH_COOLDOWN_NANOS
+         && Math.hypot(player.getX() - planX, player.getZ() - planZ) >= REFRESH_MOVE_BLOCKS) {
+         // moved a good way along: plan again from here in the background, keeping the old line until the new one is ready
+         plan(minecraft, true);
       } else if (++capabilityTicks >= CAPABILITY_CHECK_TICKS) {
          capabilityTicks = 0;
          Capabilities now = capabilities(player);
@@ -221,6 +261,7 @@ public final class Navigator {
 
    private static void apply(Minecraft minecraft, Result result) {
       status = Status.ACTIVE;
+      refreshing = false;
       planCaps = result.caps();
       if (result.error() != null) {
          VoxyMapClient.LOGGER.warn("[VoxyMap] Route planning failed, showing the direct line", result.error());
@@ -248,6 +289,10 @@ public final class Navigator {
 
    /** Запускает расчёт в рабочем потоке; всё, что читает мир, берём здесь, в главном потоке. */
    private static void plan(Minecraft minecraft) {
+      plan(minecraft, false);
+   }
+
+   private static void plan(Minecraft minecraft, boolean quiet) {
       LocalPlayer player = minecraft.player;
       Level level = minecraft.level;
       if (player == null || level == null || target == null) {
@@ -255,8 +300,15 @@ public final class Navigator {
       }
       long generation = GENERATION.incrementAndGet();
       pending = null;
-      status = Status.PLANNING;
+      if (quiet && route != null) {
+         refreshing = true;
+      } else {
+         status = Status.PLANNING;
+         refreshing = false;
+      }
       lastPlanNanos = System.nanoTime();
+      planX = player.getX();
+      planZ = player.getZ();
       Capabilities caps = capabilities(player);
       double startX = player.getX();
       double startY = player.getY();
