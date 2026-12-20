@@ -131,6 +131,12 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
    private boolean rightDragging = false;
    /** Middle button held: turning the view (Google Maps style); right button now zooms. */
    private boolean middleDragging = false;
+   /** Upward middle-drag gathered while in 2D: past {@link #TILT_RESIST} it tilts the view out to 3D. */
+   private double tiltOut;
+   /** The 2D↔3D blend follows the middle-drag (tilting out of 2D) instead of its timed animation. */
+   private boolean blendDriven;
+   private static final double TILT_RESIST = 20.0;
+   private static final double TILT_SPAN = 45.0;
    private long lastLeftPressNanos = 0L;
    private double lastLeftPressX = Double.NaN;
    private double lastLeftPressY = Double.NaN;
@@ -521,7 +527,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          this.lastFrameNanos = now;
          this.followControlStyle();
          double blendGoal = this.topDown ? 1.0 : 0.0;
-         if (this.topDownBlend != blendGoal && now >= this.topDownPickUntil) {
+         if (this.topDownBlend != blendGoal && now >= this.topDownPickUntil && !this.blendDriven) {
             double step = dt / 0.7;
             this.topDownBlend = blendGoal > this.topDownBlend ? Math.min(blendGoal, this.topDownBlend + step) : Math.max(blendGoal, this.topDownBlend - step);
          }
@@ -2020,6 +2026,36 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
     * screen point where the pivot was grabbed. The camera swings around the pivot (as in Google Earth) instead of turning
     * in place; the map centre follows the camera along its view line.
     */
+   /**
+    * Middle-drag in 2D: turning stays in 2D, but a steady upward drag past a little resistance tilts out to 3D, the
+    * view following the mouse (drag back down to settle into 2D again).
+    */
+   private void tiltOutOf2D(double deltaY) {
+      this.tiltOut = Math.max(0.0, this.tiltOut - deltaY);
+      double out = this.tiltOut - TILT_RESIST;
+      if (!this.blendDriven) {
+         if (out <= 0.0 || this.topDownBlend < 1.0) {
+            return;
+         }
+
+         this.topDown = false;
+         dev.aell.voxymapaddon.client.map.MapViewState.twoD = false;
+         this.topDownPickUntil = 0L;
+         this.viewPitch = 1.285;
+         this.blendDriven = true;
+      }
+
+      this.topDownBlend = dev.aell.voxymapaddon.client.compat.Clamp.clamp(1.0 - out / TILT_SPAN, 0.0, 1.0);
+      if (this.topDownBlend >= 1.0) {
+         this.topDown = true;
+         dev.aell.voxymapaddon.client.map.MapViewState.twoD = true;
+         this.blendDriven = false;
+      } else if (this.topDownBlend <= 0.0) {
+         // fully 3D: from here the drag tilts as usual
+         this.blendDriven = false;
+      }
+   }
+
    private void orbitPivot(double distance) {
       if (!(distance > 0.0) || !Double.isFinite(distance)) {
          return;
@@ -2511,6 +2547,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          this.dragging = false;
          this.rightDragging = false;
          this.middleDragging = false;
+         this.blendDriven = false;
          this.xaeroTransitionActive = true;
          this.xaeroOpenScheduled = false;
          this.xaeroTransitionStartedAt = System.nanoTime();
@@ -5090,6 +5127,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       this.dragging = false;
       this.rightDragging = false;
       this.middleDragging = false;
+      this.blendDriven = false;
    }
 
    private void cancelMapShareSelection() {
@@ -5417,6 +5455,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
             && !this.toolbar.contains(event.x(), event.y())) {
             this.grabPivot(event.x(), event.y());
             this.middleDragging = true;
+            this.tiltOut = 0.0;
             return true;
          } else if (event.button() != 1) {
             return super.mouseClicked(event, isInside);
@@ -5521,6 +5560,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          } else if (event.button() == 2 && !this.mode2D) {
             this.grabPivot(event.x(), event.y());
             this.middleDragging = true;
+            this.tiltOut = 0.0;
          }
 
          return true;
@@ -5569,6 +5609,8 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          return true;
       } else if (event.button() == 2 && this.middleDragging) {
          this.middleDragging = false;
+         // let go part way out of 2D: the timed blend finishes the switch to 3D
+         this.blendDriven = false;
          if (this.pivotTurned) {
             this.groundCentre();
          }
@@ -5582,6 +5624,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          this.selecting = false;
          this.rightDragging = false;
          this.middleDragging = false;
+         this.blendDriven = false;
          this.rightPressMoved = false;
          if (click && this.waypointForm == null && this.textInputKind == null) {
             this.openContextMenu(event.x(), event.y());
@@ -5616,7 +5659,9 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          boolean pivot = !Double.isNaN(this.pivotX) && !this.classic() && !this.focusFollowing();
          double pivotDistance = pivot ? this.distanceToCamera(this.pivotX, this.pivotY, this.pivotZ) : Double.NaN;
          this.viewYaw += deltaX * 0.01;
-         if (this.topDownBlend <= 0.0) {
+         if (this.topDown || this.blendDriven) {
+            this.tiltOutOf2D(deltaY);
+         } else if (this.topDownBlend <= 0.0) {
             // top-down only turns; tilting belongs to the 3D view
             this.viewPitch = dev.aell.voxymapaddon.client.compat.Clamp.clamp(this.viewPitch + deltaY * 0.006, 0.0, 1.285);
          }
