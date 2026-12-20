@@ -37,6 +37,9 @@ public final class RouteCommands {
       return ClientCommands.literal("voxymap").then(
          ClientCommands.literal("route")
             .then(ClientCommands.literal("stop").executes(RouteCommands::stop))
+            .then(ClientCommands.literal("add").then(
+               ClientCommands.argument("x", IntegerArgumentType.integer()).then(
+                  ClientCommands.argument("z", IntegerArgumentType.integer()).executes(RouteCommands::addCoordinates))))
             .then(ClientCommands.literal("waypoint").then(
                ClientCommands.argument("name", StringArgumentType.greedyString())
                   .suggests(RouteCommands::suggestNames)
@@ -60,6 +63,19 @@ public final class RouteCommands {
       int x = IntegerArgumentType.getInteger(context, "x");
       int z = IntegerArgumentType.getInteger(context, "z");
       return Navigator.start(minecraft, new Navigator.Target(x + " / " + z, x + 0.5, Double.NaN, z + 0.5, worldId)) ? 1 : 0;
+   }
+
+   /** /voxymap route add x z: one more stop at the end of the trip. */
+   private static int addCoordinates(CommandContext<FabricClientCommandSource> context) {
+      Minecraft minecraft = Minecraft.getInstance();
+      String worldId = MinimapRenderer.currentWorldId(minecraft);
+      if (worldId == null) {
+         context.getSource().sendError(Component.translatable("message.voxymapaddon.route.no_world"));
+         return 0;
+      }
+      int x = IntegerArgumentType.getInteger(context, "x");
+      int z = IntegerArgumentType.getInteger(context, "z");
+      return Navigator.addStop(minecraft, new Navigator.Target(x + " / " + z, x + 0.5, Double.NaN, z + 0.5, worldId)) ? 1 : 0;
    }
 
    private static int toWaypoint(CommandContext<FabricClientCommandSource> context) {

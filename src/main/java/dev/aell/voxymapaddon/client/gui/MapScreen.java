@@ -1091,13 +1091,19 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          this.draw3DLine(g, a.x(), a.y(), a.z(), b.x(), b.y(), b.z(), dev.aell.voxymapaddon.client.nav.RouteHud.color(a), 2, a.unknown());
       }
 
-      dev.aell.voxymapaddon.client.nav.Navigator.Target target = dev.aell.voxymapaddon.client.nav.Navigator.target();
-      if (target != null) {
+      // every stop of the trip, numbered in visiting order
+      List<dev.aell.voxymapaddon.client.nav.Navigator.Target> stops = dev.aell.voxymapaddon.client.nav.Navigator.stops();
+      for (int i = 0; i < stops.size(); i++) {
+         dev.aell.voxymapaddon.client.nav.Navigator.Target target = stops.get(i);
          double ty = Double.isNaN(target.y()) ? this.viewCenterY : target.y();
          MapScreen.ScreenPoint end = this.projectToScreen(target.x(), ty, target.z());
          if (end != null) {
             drawDiamond(g, end.x, end.y, 5, dev.aell.voxymapaddon.client.nav.RouteHud.COLOR_CASING);
             drawDiamond(g, end.x, end.y, 4, dev.aell.voxymapaddon.client.nav.RouteHud.COLOR_WALK);
+            if (stops.size() > 1) {
+               String number = Integer.toString(i + 1);
+               g.text(this.minecraft.font, number, end.x + 7, end.y - 4, 0xFFFFFFFF);
+            }
          }
       }
    }
@@ -1322,6 +1328,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
    private void drawRouteModes(GuiGraphicsExtractor g, int mouseX, int mouseY, int anchorX, int y, boolean alignRight) {
       this.routeButtonY = Integer.MIN_VALUE;
       this.routeTipIndex = -1;
+      this.routeStopButtons.clear();
       if (!dev.aell.voxymapaddon.client.nav.Navigator.active()) {
          return;
       }
@@ -1395,6 +1402,8 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          int nx = alignRight ? x + w - font.width(note) : x;
          g.text(font, note, nx, y + h + 4, 0xFFE8E8E8);
       }
+      // the stops window keeps its place whether or not a note is showing
+      this.drawRouteStops(g, mouseX, mouseY, x, y, w, h, alignRight);
    }
 
    private void drawRouteModeTip(GuiGraphicsExtractor g) {
@@ -1416,6 +1425,89 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          st.tooltip(g, tx, ty, w, h, 1.0F);
       }
       st.text(g, font, text, tx + pad, ty + 4, st.color(dev.aell.voxymapaddon.client.ui.style.UiStyle.Role.TEXT), 1.0F);
+   }
+
+   /** Clickable buttons of the stops window this frame: {x, y, size, stop index, action (0 up, 1 down, 2 remove)}. */
+   private final List<int[]> routeStopButtons = new ArrayList<>();
+   private static final int STOP_ROW = 14;
+
+   /** The trip's stops in visiting order, each with its ETA and buttons to move it up, down or drop it. */
+   private void drawRouteStops(GuiGraphicsExtractor g, int mouseX, int mouseY, int modesX, int modesY, int modesW, int modesH, boolean alignRight) {
+      this.routeStopButtons.clear();
+      List<dev.aell.voxymapaddon.client.nav.Navigator.Target> stops = dev.aell.voxymapaddon.client.nav.Navigator.stops();
+      if (stops.isEmpty()) {
+         return;
+      }
+      var st = ui();
+      var font = this.minecraft.font;
+      int pad = 6;
+      int buttons = 3 * 11;
+      int etaW = font.width("99 h 59 min");
+      int nameW = 90;
+      int w = pad + font.width("9.") + 4 + nameW + 6 + etaW + 4 + buttons + pad;
+      String title = Component.translatable("screen.voxymapaddon.route.stops").getString();
+      int h = pad + 10 + stops.size() * STOP_ROW + pad - 2;
+      // under the ETA box (below the line of text it keeps room for); beside it when the screen is too short
+      int x = alignRight ? modesX + modesW - w : modesX;
+      int y = modesY + modesH + 16;
+      if (y + h > this.height - 4) {
+         x = alignRight ? modesX - 6 - w : modesX + modesW + 6;
+         y = modesY;
+      }
+      if (st.vanilla()) {
+         st.popup(g, x, y, w, h, 1.0F);
+      } else {
+         dev.aell.voxymapaddon.client.ui.Shape.fill(g, x, y, w, h, 6, dev.aell.voxymapaddon.client.ui.Ui.PANEL);
+         dev.aell.voxymapaddon.client.ui.Shape.stroke(g, x, y, w, h, 6, 1.0F, dev.aell.voxymapaddon.client.ui.Ui.EDGE);
+      }
+      g.text(font, title, x + pad, y + pad, tc(dev.aell.voxymapaddon.client.ui.style.UiStyle.Role.MUTED));
+      int faint = tc(dev.aell.voxymapaddon.client.ui.style.UiStyle.Role.FAINT);
+      int text = tc(dev.aell.voxymapaddon.client.ui.style.UiStyle.Role.TEXT);
+      for (int i = 0; i < stops.size(); i++) {
+         int ry = y + pad + 10 + i * STOP_ROW;
+         int tx = x + pad;
+         String number = (i + 1) + ".";
+         g.text(font, number, tx, ry + 3, faint);
+         tx += font.width("9.") + 4;
+         String name = stops.get(i).name();
+         if (font.width(name) > nameW) {
+            name = font.plainSubstrByWidth(name, nameW - font.width("…")) + "…";
+         }
+         g.text(font, name, tx, ry + 3, text);
+         double seconds = dev.aell.voxymapaddon.client.nav.Navigator.secondsTo(i);
+         String eta = Double.isNaN(seconds) ? ".".repeat(1 + (int)(System.currentTimeMillis() / 400L % 3L)) : dev.aell.voxymapaddon.client.nav.RouteText.eta(seconds).getString();
+         int etaRight = x + w - pad - buttons - 4;
+         g.text(font, eta, etaRight - font.width(eta), ry + 3, faint);
+         dev.aell.voxymapaddon.client.ui.style.Icons[] icons = {dev.aell.voxymapaddon.client.ui.style.Icons.UP, dev.aell.voxymapaddon.client.ui.style.Icons.DOWN, dev.aell.voxymapaddon.client.ui.style.Icons.CLOSE};
+         for (int b = 0; b < 3; b++) {
+            int bx = x + w - pad - buttons + b * 11;
+            boolean enabled = b == 2 || (b == 0 ? i > 0 : i < stops.size() - 1);
+            boolean over = enabled && mouseX >= bx && mouseX < bx + 11 && mouseY >= ry && mouseY < ry + STOP_ROW;
+            if (over) {
+               g.fill(bx, ry + 1, bx + 11, ry + STOP_ROW - 1, 0x40FFFFFF);
+            }
+            icons[b].draw(g, bx + 1, ry + 2, enabled ? (over ? 0xFFFFFFFF : text) : 0x40FFFFFF);
+            if (enabled) {
+               this.routeStopButtons.add(new int[]{bx, ry, 11, i, b});
+            }
+         }
+      }
+   }
+
+   private boolean routeStopClick(double mouseX, double mouseY) {
+      for (int[] button : this.routeStopButtons) {
+         if (mouseX >= button[0] && mouseX < button[0] + button[2] && mouseY >= button[1] && mouseY < button[1] + STOP_ROW) {
+            ui().click();
+            int index = button[3];
+            switch (button[4]) {
+               case 0 -> dev.aell.voxymapaddon.client.nav.Navigator.moveStop(this.minecraft, index, index - 1);
+               case 1 -> dev.aell.voxymapaddon.client.nav.Navigator.moveStop(this.minecraft, index, index + 1);
+               default -> dev.aell.voxymapaddon.client.nav.Navigator.removeStop(this.minecraft, index);
+            }
+            return true;
+         }
+      }
+      return false;
    }
 
    private boolean routeModeClick(double mouseX, double mouseY) {
@@ -4376,6 +4468,13 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
                      this.startRoute(new dev.aell.voxymapaddon.client.nav.Navigator.Target(bx + " " + by + " " + bz, wx, wy, wz, worldId));
                   }));
                   if (dev.aell.voxymapaddon.client.nav.Navigator.active()) {
+                     // one more stop at the end of the trip, planned from the last one
+                     items.add(new MapContextMenu.Item(Component.translatable("screen.voxymapaddon.context.route_add"), true, () -> {
+                        var stop = new dev.aell.voxymapaddon.client.nav.Navigator.Target(bx + " " + by + " " + bz, wx, wy, wz, worldId);
+                        if (dev.aell.voxymapaddon.client.nav.Navigator.addStop(this.minecraft, stop)) {
+                           this.showTransientMessage(Component.translatable("screen.voxymapaddon.route.added", stop.name()));
+                        }
+                     }));
                      items.add(new MapContextMenu.Item(Component.translatable("screen.voxymapaddon.context.route_stop"), true, () -> dev.aell.voxymapaddon.client.nav.Navigator.stop()));
                   }
                }
@@ -5552,7 +5651,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          return this.waypointCardClick(event.x(), event.y());
       }
 
-      if (event.button() == 1 && !this.uiHidden && this.routeModeClick(event.x(), event.y())) {
+      if (event.button() == 1 && !this.uiHidden && (this.routeModeClick(event.x(), event.y()) || this.routeStopClick(event.x(), event.y()))) {
          return true;
       }
 
