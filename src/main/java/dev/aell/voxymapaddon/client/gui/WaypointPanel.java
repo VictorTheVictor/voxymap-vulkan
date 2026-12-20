@@ -35,7 +35,9 @@ public final class WaypointPanel {
       TERRITORY,
       SCHEMATIC,
       /** Разметка карты для мап-арта: группа из 4 угловых меток (ref — id группы). */
-      MAP_MARK
+      MAP_MARK,
+      /** A map object (settlement...); ref is its id. Places nest, shown as a tree under the Places chip. */
+      PLACE
    }
 
    /** Объект списка. ref — идентификатор размещения схемы, uuid — у игрока, waypoint — у метки; order — место в списке меток. */
@@ -102,12 +104,29 @@ public final class WaypointPanel {
       /** Убрать разметку карты целиком (все 4 угловые метки группы). */
       default void deleteMapMark(String groupId) {
       }
+
+      default void editPlace(String placeId) {
+      }
+
+      default void deletePlace(String placeId) {
+      }
+
+      /** New object inside {@code parentId}. */
+      default void addPlacePart(String parentId) {
+      }
+
+      default void addPlaceHere() {
+      }
+
+      default void routeToPlace(Entry entry) {
+      }
    }
 
    /** Чип-фильтр. */
    private enum Filter {
       ALL("all", null),
       WAYPOINTS("waypoints", Kind.WAYPOINT),
+      PLACES("places", Kind.PLACE),
       PLAYERS("players", Kind.PLAYER),
       TERRITORIES("territories", Kind.TERRITORY),
       SCHEMATICS("schematics", Kind.SCHEMATIC),
@@ -198,6 +217,10 @@ public final class WaypointPanel {
    private int scroll;
    /** Объект, для которого ждём подтверждения удаления. */
    private String confirmId;
+   /** Places tree: folded places, and for the current view each row's depth and which rows have parts. */
+   private final java.util.Set<String> collapsed = new java.util.HashSet<>();
+   private java.util.Map<String, Integer> depth = java.util.Map.of();
+   private java.util.Set<String> branches = java.util.Set.of();
    private int anchorX = 12;
    private int anchorY = 40;
    private int anchorW = 86;
@@ -333,12 +356,78 @@ public final class WaypointPanel {
          default -> byDist;
       };
       out.sort(order);
+      this.depth = java.util.Map.of();
+      this.branches = java.util.Set.of();
+      if (this.treeMode()) {
+         out = this.tree(out);
+      }
       this.view = out;
       if (wasVisible) {
          this.revealSelected(false);
       } else {
          this.scroll = Math.max(0, Math.min(Math.max(0, this.view.size() - this.rowCount()), this.scroll));
       }
+   }
+
+   /** Places as a tree: under the Places chip, while not searching. */
+   private boolean treeMode() {
+      return this.filter == Filter.PLACES && this.searchQuery.isBlank();
+   }
+
+   /** Parts right under their place (in the current order), indented; folded places hide their parts. */
+   private List<Entry> tree(List<Entry> sorted) {
+      java.util.Map<String, Entry> byRef = new java.util.HashMap<>();
+      for (Entry e : sorted) {
+         byRef.put(e.ref(), e);
+      }
+      java.util.Map<String, List<Entry>> children = new java.util.HashMap<>();
+      List<Entry> roots = new ArrayList<>();
+      for (Entry e : sorted) {
+         dev.aell.voxymapaddon.client.objects.MapObject object = dev.aell.voxymapaddon.client.objects.MapObjectStore.get(e.ref());
+         String parent = object == null ? null : object.parentId;
+         if (parent != null && byRef.containsKey(parent)) {
+            children.computeIfAbsent(parent, k -> new ArrayList<>()).add(e);
+         } else {
+            roots.add(e);
+         }
+      }
+      List<Entry> out = new ArrayList<>();
+      java.util.Map<String, Integer> depths = new java.util.HashMap<>();
+      java.util.Set<String> hasParts = new java.util.HashSet<>();
+      java.util.Set<String> seen = new java.util.HashSet<>();
+      java.util.ArrayDeque<Object[]> stack = new java.util.ArrayDeque<>();
+      for (int i = roots.size() - 1; i >= 0; i--) {
+         stack.push(new Object[]{roots.get(i), 0});
+      }
+      while (!stack.isEmpty()) {
+         Object[] top = stack.pop();
+         Entry e = (Entry)top[0];
+         int d = (Integer)top[1];
+         if (!seen.add(e.ref())) {
+            continue;
+         }
+         out.add(e);
+         depths.put(e.id(), d);
+         List<Entry> parts = children.get(e.ref());
+         if (parts != null && !parts.isEmpty()) {
+            hasParts.add(e.id());
+            if (!this.collapsed.contains(e.ref())) {
+               for (int i = parts.size() - 1; i >= 0; i--) {
+                  stack.push(new Object[]{parts.get(i), d + 1});
+               }
+            }
+         }
+      }
+      this.depth = depths;
+      this.branches = hasParts;
+      return out;
+   }
+
+   private void toggleFold(Entry e) {
+      if (!this.collapsed.remove(e.ref())) {
+         this.collapsed.add(e.ref());
+      }
+      this.refresh();
    }
 
    private int rowCount() {
@@ -418,6 +507,20 @@ public final class WaypointPanel {
             }
          }
          case MAP_MARK -> acts.add(new Act(Icons.CLOSE, null, t("screen.voxymapaddon.objects.delete"), false, true, () -> this.confirmId = e.id()));
+         case PLACE -> {
+            if (this.host.routeAvailable()) {
+               acts.add(new Act(Icons.ROUTE, null, t("screen.voxymapaddon.waypoint.route"), false, false, () -> this.host.routeToPlace(e)));
+            }
+            acts.add(new Act(null, "+", t("screen.voxymapaddon.objects.add_part"), false, false, () -> {
+               this.close();
+               this.host.addPlacePart(e.ref());
+            }));
+            acts.add(new Act(null, "✎", t("screen.voxymapaddon.objects.edit"), false, false, () -> {
+               this.close();
+               this.host.editPlace(e.ref());
+            }));
+            acts.add(new Act(Icons.CLOSE, null, t("screen.voxymapaddon.objects.delete"), false, true, () -> this.confirmId = e.id()));
+         }
          case SCHEMATIC -> {
             acts.add(new Act(Icons.LAYERS, null, t("screen.voxymapaddon.objects.select"), false, false, () -> this.host.selectSchematic(e.ref())));
             acts.add(new Act(null, "✎", t("screen.voxymapaddon.objects.edit"), false, false, () -> this.host.editSchematic(e.ref())));
@@ -596,7 +699,9 @@ public final class WaypointPanel {
 
          // цветной квадрат объекта с гранями канона (верх светлее, свет слева); у разметки карт — значок карты
          int c = e.color() & 0xFFFFFF;
-         int gx = rx + 6;
+         boolean treeRow = this.treeMode();
+         int indent = treeRow ? 10 * this.depth.getOrDefault(e.id(), 0) : 0;
+         int gx = rx + 6 + indent + (treeRow ? 6 : 0);
          int gy = ry + 5;
          if (e.kind() == Kind.MAP_MARK) {
             MapIcon.draw(g, gx - 2, gy - 2, 12);
@@ -607,7 +712,12 @@ public final class WaypointPanel {
          }
 
          int ry8 = ry + textDy;
-         int nameX = rx + 20;
+         int nameX = gx + 14;
+         boolean branch = treeRow && this.branches.contains(e.id());
+         if (branch) {
+            boolean folded = this.collapsed.contains(e.ref());
+            st.text(g, font, folded ? "▸" : "▾", rx + 3 + indent, ry8, cMuted, alpha);
+         }
          if (confirming) {
             // подтверждение: «Удалить?» [✓] [✕]
             int yesX = rx + rw - ICON_W * 2 - 4;
@@ -636,6 +746,8 @@ public final class WaypointPanel {
                   }
                   if (e.kind() == Kind.MAP_MARK) {
                      this.host.deleteMapMark(e.ref());
+                  } else if (e.kind() == Kind.PLACE) {
+                     this.host.deletePlace(e.ref());
                   } else if (wp != null) {
                      this.host.deleteWaypoint(wp);
                   }
@@ -700,11 +812,19 @@ public final class WaypointPanel {
          int nameW = (hv > 0.5F && !acts.isEmpty() ? iconsX : rx + rw - distW - 6) - nameX - 4;
          st.text(g, font, ellipsize(font, e.name(), nameW), nameX, ry8, e.hidden() ? cFaint : cText, alpha);
          if (settled) {
-            Runnable alt = e.kind() == Kind.WAYPOINT ? () -> this.host.editWaypoint(e.waypoint()) : null;
+            Runnable alt = e.kind() == Kind.WAYPOINT ? () -> this.host.editWaypoint(e.waypoint())
+               : e.kind() == Kind.PLACE ? () -> {
+                  this.close();
+                  this.host.editPlace(e.ref());
+               } : null;
             this.hits.add(new Hit(rx, ry, rx + rw, ry + ITEM_H, () -> {
                this.host.selectObject(e);
                this.host.centerEntry(e);
             }, alt));
+            if (branch) {
+               // the fold arrow, over the row's own click
+               this.hits.add(new Hit(rx, ry, rx + 10 + indent, ry + ITEM_H, () -> this.toggleFold(e), null));
+            }
          }
       }
 
@@ -718,18 +838,24 @@ public final class WaypointPanel {
 
       // 4. «+ Метка здесь»
       int ay = top + rows * ITEM_H + 2;
+      boolean places = this.filter == Filter.PLACES;
+      String addLabel = "+ " + t(places ? "screen.voxymapaddon.objects.place_here" : "screen.voxymapaddon.waypoints.add_here");
       boolean aOver = settled && mx >= x + 4 && mx < x + w - 4 && my >= ay && my < ay + ITEM_H;
       float ah = st.ease(this.fx, "add", aOver ? 1.0F : 0.0F, Ui.HOVER_MS);
       if (van) {
-         st.labelButton(g, font, x + 4, ay, w - 8, ITEM_H, "+ " + t("screen.voxymapaddon.waypoints.add_here"), ah, true, alpha);
+         st.labelButton(g, font, x + 4, ay, w - 8, ITEM_H, addLabel, ah, true, alpha);
       } else {
          st.rowHover(g, x + 4, ay, w - 8, ITEM_H, ah, alpha);
-         st.text(g, font, "+ " + t("screen.voxymapaddon.waypoints.add_here"), x + 10, ay + textDy, Ui.mix(cMuted, cAccent, ah), alpha);
+         st.text(g, font, addLabel, x + 10, ay + textDy, Ui.mix(cMuted, cAccent, ah), alpha);
       }
       if (settled) {
          this.hits.add(new Hit(x + 4, ay, x + w - 4, ay + ITEM_H, () -> {
             this.close();
-            this.host.addWaypointHere();
+            if (places) {
+               this.host.addPlaceHere();
+            } else {
+               this.host.addWaypointHere();
+            }
          }, null));
       }
 

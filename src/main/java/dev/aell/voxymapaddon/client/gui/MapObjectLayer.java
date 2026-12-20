@@ -64,7 +64,7 @@ final class MapObjectLayer {
     * @param preview the object being edited (drawn fully visible, with its label points), or null
     * @param skipId  the stored copy of the object being edited, left out
     */
-   void draw(GuiGraphicsExtractor g, Font font, Projector projector, List<MapObject> objects, MapObject preview, String skipId, int width, int height) {
+   void draw(GuiGraphicsExtractor g, Font font, Projector projector, List<MapObject> objects, MapObject preview, String skipId, String selectedId, int width, int height) {
       List<MapObject> order = new ArrayList<>();
       for (MapObject object : objects) {
          if (skipId == null || !skipId.equals(object.id)) {
@@ -86,7 +86,13 @@ final class MapObjectLayer {
             continue;
          }
          ObjectSize size = object.objectSize();
-         float alpha = editing ? 1.0F : size.visibility(bpp(projector, object, at));
+         boolean selected = object.id != null && object.id.equals(selectedId);
+         // picked in the list: shown whatever the zoom, ringed
+         float alpha = editing || selected ? 1.0F : size.visibility(bpp(projector, object, at));
+         if (selected) {
+            float r = size.dot + 4.0F;
+            Shape.stroke(g, at[0] - r, at[1] - r, 2.0F * r, 2.0F * r, r, 1.5F, Ui.ACCENT);
+         }
          if (alpha <= 0.02F) {
             continue;
          }

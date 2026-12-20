@@ -819,5 +819,8 @@
   "screen.voxymapaddon.context.edit_object": "Изменить «%s»",
   "screen.voxymapaddon.context.delete_object": "Удалить «%s»",
   "screen.voxymapaddon.object.pick.esc": "(Esc — назад к форме)",
-  "screen.voxymapaddon.object.random_name.tooltip": "Новое случайное название (из названий городов США)"
+  "screen.voxymapaddon.object.random_name.tooltip": "Новое случайное название (из названий городов США)",
+  "screen.voxymapaddon.objects.filter.places": "Места",
+  "screen.voxymapaddon.objects.add_part": "Добавить место внутри",
+  "screen.voxymapaddon.objects.place_here": "Место здесь"
 }

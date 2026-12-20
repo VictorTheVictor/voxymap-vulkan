@@ -345,6 +345,44 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
             return dev.aell.voxymapaddon.client.nav.Navigator.available() && !MapScreen.this.foreignView();
          }
 
+         public void editPlace(String placeId) {
+            dev.aell.voxymapaddon.client.objects.MapObject place = dev.aell.voxymapaddon.client.objects.MapObjectStore.get(placeId);
+            if (place != null) {
+               MapScreen.this.beginEditObject(place);
+            }
+         }
+
+         public void deletePlace(String placeId) {
+            dev.aell.voxymapaddon.client.objects.MapObject place = dev.aell.voxymapaddon.client.objects.MapObjectStore.get(placeId);
+            if (place != null) {
+               dev.aell.voxymapaddon.client.objects.MapObjectStore.remove(place);
+               MapScreen.this.showTransientMessage(Component.translatable("screen.voxymapaddon.object.deleted", place.name));
+            }
+         }
+
+         public void addPlacePart(String parentId) {
+            dev.aell.voxymapaddon.client.objects.MapObject parent = dev.aell.voxymapaddon.client.objects.MapObjectStore.get(parentId);
+            String worldId = MapScreen.this.currentVoxyWorldId();
+            if (parent != null && worldId != null) {
+               // starts on the parent's point: a map click moves it where it belongs
+               MapScreen.this.openWaypointForm(ObjectForm.create(worldId, parent.x, parent.y, parent.z, parentId, MapScreen.this.objectFormListener()));
+            }
+         }
+
+         public void addPlaceHere() {
+            if (MapScreen.this.minecraft.player != null) {
+               MapScreen.this.beginAddObject(MapScreen.this.minecraft.player.getX(), MapScreen.this.minecraft.player.getY(), MapScreen.this.minecraft.player.getZ());
+            }
+         }
+
+         public void routeToPlace(WaypointPanel.Entry entry) {
+            String wId = MapScreen.this.currentVoxyWorldId();
+            dev.aell.voxymapaddon.client.objects.MapObject place = dev.aell.voxymapaddon.client.objects.MapObjectStore.get(entry.ref());
+            if (wId != null && place != null) {
+               MapScreen.this.startRoute(new dev.aell.voxymapaddon.client.nav.Navigator.Target(place.name, place.x, place.y, place.z, wId));
+            }
+         }
+
          public void routeTo(WaypointManager.Waypoint waypoint) {
             String wId = MapScreen.this.currentVoxyWorldId();
             if (wId != null) {
@@ -3546,6 +3584,11 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
             }
          }
 
+         for (dev.aell.voxymapaddon.client.objects.MapObject place : dev.aell.voxymapaddon.client.objects.MapObjectStore.forWorld(worldId)) {
+            out.add(new WaypointPanel.Entry(WaypointPanel.Kind.PLACE, "place:" + place.id, place.name, place.x, place.z, place.objectSize().color, -1.0, 0,
+               false, false, place.id, null, null));
+         }
+
          for (var group : dev.aell.voxymapaddon.client.map.MapMarks.forWorld(worldId)) {
             out.add(new WaypointPanel.Entry(WaypointPanel.Kind.MAP_MARK, "mapmark:" + group.id, group.name, group.centerX(), group.centerZ(),
                dev.aell.voxymapaddon.client.map.MapMarks.COLOR, -1.0, 0, false, false, group.id, null, null));
@@ -4390,8 +4433,9 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       };
       ObjectForm form = this.waypointForm instanceof ObjectForm open ? open : null;
       dev.aell.voxymapaddon.client.objects.MapObject preview = form == null ? null : form.preview();
+      String selected = this.selectedObjectId != null && this.selectedObjectId.startsWith("place:") ? this.selectedObjectId.substring(6) : null;
       this.objectLayer.draw(g, this.minecraft.font, projector, dev.aell.voxymapaddon.client.objects.MapObjectStore.forWorld(worldId), preview,
-         form == null ? null : form.editedId(), this.width, this.height);
+         form == null ? null : form.editedId(), selected, this.width, this.height);
       if (preview != null) {
          MapObjectLayer.handles(g, this.minecraft.font, projector, preview, form.pickingPoint() - 1);
       }

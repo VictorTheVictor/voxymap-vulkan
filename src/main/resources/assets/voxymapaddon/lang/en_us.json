@@ -818,5 +818,8 @@
   "screen.voxymapaddon.context.edit_object": "Edit %s",
   "screen.voxymapaddon.context.delete_object": "Delete %s",
   "screen.voxymapaddon.object.pick.esc": "(Esc: back to the form)",
-  "screen.voxymapaddon.object.random_name.tooltip": "New random name (made up from US town names)"
+  "screen.voxymapaddon.object.random_name.tooltip": "New random name (made up from US town names)",
+  "screen.voxymapaddon.objects.filter.places": "Places",
+  "screen.voxymapaddon.objects.add_part": "Add a place inside",
+  "screen.voxymapaddon.objects.place_here": "Place here"
 }

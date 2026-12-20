@@ -80,7 +80,13 @@ public final class ObjectForm implements MapForm {
    }
 
    public static ObjectForm create(String worldId, double x, double y, double z, ObjectForm.Listener listener) {
+      return create(worldId, x, y, z, null, listener);
+   }
+
+   /** A new object, part of {@code parentId} (or top level when null). */
+   public static ObjectForm create(String worldId, double x, double y, double z, String parentId, ObjectForm.Listener listener) {
       MapObject values = new MapObject();
+      values.parentId = parentId;
       values.worldId = worldId;
       values.type = MapObjectType.SETTLEMENT.name();
       values.size = ObjectSize.VILLAGE.name();
