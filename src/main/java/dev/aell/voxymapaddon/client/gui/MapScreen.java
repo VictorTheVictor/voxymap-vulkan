@@ -129,6 +129,8 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
    private double camTanY;
    private boolean dragging = false;
    private boolean rightDragging = false;
+   /** Middle button held: turning the view (Google Maps style); right button now zooms. */
+   private boolean middleDragging = false;
    private long lastLeftPressNanos = 0L;
    private double lastLeftPressX = Double.NaN;
    private double lastLeftPressY = Double.NaN;
@@ -1983,7 +1985,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       // turning, it is held where it now shows on screen (no jump) and the rest of the turn goes around it
       final long press = ++this.pivotPress;
       this.pickQuietly(mouseX, mouseY, hit -> {
-         if (hit == null || !this.rightDragging || press != this.pivotPress) {
+         if (hit == null || !this.middleDragging || press != this.pivotPress) {
             return;
          }
 
@@ -2055,7 +2057,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       }
 
       this.pickQuietly(this.width / 2.0, this.height / 2.0, hit -> {
-         if (hit != null && !this.rightDragging && Double.isFinite(hit.y())) {
+         if (hit != null && !this.middleDragging && Double.isFinite(hit.y())) {
             this.centreOnKeepingView(hit.x(), hit.y(), hit.z());
          }
       });
@@ -2508,6 +2510,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       if (!this.xaeroTransitionActive) {
          this.dragging = false;
          this.rightDragging = false;
+         this.middleDragging = false;
          this.xaeroTransitionActive = true;
          this.xaeroOpenScheduled = false;
          this.xaeroTransitionStartedAt = System.nanoTime();
@@ -2882,7 +2885,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
             rulerRight = this.width - Math.max(18, Math.round(22 * uiScale)) - 12 - 8;
          }
 
-         boolean flatScale = this.mode2D || this.topDownBlend >= 1.0;
+         boolean flatScale = this.mode2D || this.topDownBlend >= 1.0 && VoxyMapSettings.ortho2D();
          // Voxy views: the real scale at the screen centre (the zoom value itself is not blocks per point in 3D, so the
          // ruler read ~20% off there and 2D looked like a zoom-in)
          dev.aell.voxymapaddon.client.ui.ScaleRuler.draw(g, rulerRight, this.height - 12 + slide, this.mode2D ? this.blocksPerPixel : this.topDownScale(), !flatScale, 1.0F);
@@ -5086,6 +5089,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       this.settingsOpen = false;
       this.dragging = false;
       this.rightDragging = false;
+      this.middleDragging = false;
    }
 
    private void cancelMapShareSelection() {
@@ -5406,6 +5410,14 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
 
             this.startRightPress(event.x(), event.y());
             return true;
+         } else if (event.button() == 2
+            && !this.mode2D
+            && !this.isInsideSettingsPanel(event.x(), event.y())
+            && !this.modeBar.contains(event.x(), event.y())
+            && !this.toolbar.contains(event.x(), event.y())) {
+            this.grabPivot(event.x(), event.y());
+            this.middleDragging = true;
+            return true;
          } else if (event.button() != 1) {
             return super.mouseClicked(event, isInside);
          } else {
@@ -5504,9 +5516,11 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
             this.moveVelocityX = 0.0;
             this.moveVelocityZ = 0.0;
          } else if (event.button() == 3) {
-            this.grabPivot(event.x(), event.y());
             this.rightDragging = true;
             this.rightPressMoved = true;
+         } else if (event.button() == 2 && !this.mode2D) {
+            this.grabPivot(event.x(), event.y());
+            this.middleDragging = true;
          }
 
          return true;
@@ -5514,7 +5528,6 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
    }
 
    private void startRightPress(double mouseX, double mouseY) {
-      this.grabPivot(mouseX, mouseY);
       this.rightDragging = true;
       this.rightPressX = mouseX;
       this.rightPressY = mouseY;
@@ -5554,18 +5567,24 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          }
 
          return true;
+      } else if (event.button() == 2 && this.middleDragging) {
+         this.middleDragging = false;
+         if (this.pivotTurned) {
+            this.groundCentre();
+         }
+
+         return true;
       } else if (event.button() != 3) {
          return super.mouseReleased(event);
       } else {
          boolean click = this.rightDragging && !this.rightPressMoved && Math.hypot(event.x() - this.rightPressX, event.y() - this.rightPressY) <= 4.0;
-         boolean orbited = this.rightDragging && this.pivotTurned;
+
          this.selecting = false;
          this.rightDragging = false;
+         this.middleDragging = false;
          this.rightPressMoved = false;
          if (click && this.waypointForm == null && this.textInputKind == null) {
             this.openContextMenu(event.x(), event.y());
-         } else if (orbited) {
-            this.groundCentre();
          }
 
          return true;
@@ -5590,6 +5609,25 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
 
             return true;
          }
+      }
+
+      if (this.middleDragging) {
+         // middle button: turn the view (around the grabbed point; classic controls: around the screen centre)
+         boolean pivot = !Double.isNaN(this.pivotX) && !this.classic() && !this.focusFollowing();
+         double pivotDistance = pivot ? this.distanceToCamera(this.pivotX, this.pivotY, this.pivotZ) : Double.NaN;
+         this.viewYaw += deltaX * 0.01;
+         if (this.topDownBlend <= 0.0) {
+            // top-down only turns; tilting belongs to the 3D view
+            this.viewPitch = dev.aell.voxymapaddon.client.compat.Clamp.clamp(this.viewPitch + deltaY * 0.006, 0.0, 1.285);
+         }
+
+         this.syncWorldCamera();
+         if (pivot) {
+            this.pivotTurned = true;
+            this.orbitPivot(pivotDistance);
+            this.syncWorldCamera();
+         }
+         return true;
       }
 
       if (this.dragging) {
@@ -5623,19 +5661,9 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          }
 
          if (!this.mode2D) {
-            boolean pivot = !Double.isNaN(this.pivotX) && !this.classic() && !this.focusFollowing();
-            double pivotDistance = pivot ? this.distanceToCamera(this.pivotX, this.pivotY, this.pivotZ) : Double.NaN;
-            this.viewYaw += deltaX * 0.01;
-            if (this.topDownBlend <= 0.0) {
-               // top-down only turns; tilting belongs to the 3D view
-               this.viewPitch = dev.aell.voxymapaddon.client.compat.Clamp.clamp(this.viewPitch + deltaY * 0.006, 0.0, 1.285);
-            }
-
-            this.syncWorldCamera();
-            if (pivot) {
-               this.pivotTurned = true;
-               this.orbitPivot(pivotDistance);
-               this.syncWorldCamera();
+            // right button + up/down: zoom around where it was pressed (Google Maps)
+            if (this.rightPressMoved && deltaY != 0.0) {
+               this.zoomAt(this.rightPressX, this.rightPressY, Math.exp(deltaY * 0.012));
             }
          } else if (this.rightPressMoved) {
             // 2D: протягивание с ПКМ выделяет прямоугольник по границам чанков

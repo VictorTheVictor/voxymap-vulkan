@@ -1,5 +1,7 @@
 package dev.aell.voxymapaddon.client.map;
 
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.aell.voxymapaddon.client.VoxyMapClient;
 import dev.aell.voxymapaddon.client.gui.MinimapLayoutScreen;
@@ -230,17 +232,78 @@ public final class MinimapRenderer {
             screenX, screenY, displaySize, screenX + displaySize / 2, screenY + displaySize / 2, scale, Math.cos(rotation), Math.sin(rotation), circle
          );
          drawBackground(g, view);
-         drawTerrain(g, view, player, blitRadius, rotation);
+         boolean voxy3d = VoxyMapSettings.minimap3D() && drawVoxyTerrain(g, minecraft, view, player, worldRadius);
+         if (!voxy3d) {
+            drawTerrain(g, view, player, blitRadius, rotation);
+         }
          g.enableScissor(screenX, screenY, screenX + displaySize, screenY + displaySize);
-         drawChunkGrid(g, player, view, worldRadius);
-         drawRoute(g, view);
-         drawMarkers(g, minecraft, view, worldRadius);
+         if (voxy3d) {
+            // метки радара и точек пути рисуются плоской проекцией и в перспективе легли бы мимо: пока только сам игрок
+            drawSelf(g, minecraft, view);
+         } else {
+            drawChunkGrid(g, player, view, worldRadius);
+            drawRoute(g, view);
+            drawMarkers(g, minecraft, view, worldRadius);
+         }
          drawCardinalLetters(g, minecraft, view);
          g.disableScissor();
          drawFrame(g, view);
          int barY = placement.infoAbove() ? screenY - infoHeight : screenY + displaySize + 3;
          drawInfoBar(g, minecraft, lines, placement.anchorRight() ? screenX + displaySize + 2 : screenX - 2, barY, displaySize + 4, placement.anchorRight());
       }
+   }
+
+   private static final float VOXY_PITCH = 50.0F;
+   private static final float VOXY_FOV = 60.0F;
+
+   /**
+    * Experimental 3D minimap: Voxy renders its own viewport from a tilted camera orbiting the player,
+    * and the frame is blitted into the minimap shape. False when Voxy cannot render (no Voxy, shaders, GL failure).
+    */
+   private static boolean drawVoxyTerrain(GuiGraphicsExtractor g, Minecraft minecraft, MinimapRenderer.View view, Player player, double worldRadius) {
+      if (WindowMapRenderer.status() != WindowMapRenderer.Status.READY) {
+         return false;
+      }
+      float yaw = VoxyMapSettings.minimapRotates() ? player.getViewYRot(renderPartial) : 180.0F;
+      double yawRad = Math.toRadians(yaw);
+      double pitchRad = Math.toRadians(VOXY_PITCH);
+      double fx = -Math.sin(yawRad) * Math.cos(pitchRad);
+      double fy = -Math.sin(pitchRad);
+      double fz = Math.cos(yawRad) * Math.cos(pitchRad);
+      // половина высоты кадра в центре ≈ радиус плоской миникарты, чтобы масштаб зума остался знакомым
+      double range = Math.max(24.0, worldRadius * 1.1 / Math.tan(Math.toRadians(VOXY_FOV / 2.0)));
+      double cx = renderPx;
+      double cy = renderPy + 1.0;
+      double cz = renderPz;
+      VoxyMapCameraController.Pose pose = new VoxyMapCameraController.Pose(cx - fx * range, cy - fy * range, cz - fz * range, yaw, VOXY_PITCH, VOXY_FOV);
+      int guiScale = Math.max(1, minecraft.getWindow().getGuiScale());
+      int pixels = view.size() * guiScale;
+      if (!WindowMapRenderer.render(WindowMapRenderer.MINIMAP, pose, pixels, pixels)) {
+         return false;
+      }
+      GpuTextureView color = WindowMapRenderer.colorView(WindowMapRenderer.MINIMAP);
+      if (color == null) {
+         return false;
+      }
+      int x0 = view.screenX();
+      int y0 = view.screenY();
+      int x1 = x0 + view.size();
+      int y1 = y0 + view.size();
+      if (!view.circle()) {
+         g.blit(color, WindowMapRenderer.sampler(), x0, y0, x1, y1, 0.0F, 1.0F, 1.0F, 0.0F);
+      } else {
+         double radius = view.radius();
+         for (int row = 0; row < view.size(); row++) {
+            double half = halfChord(radius, row + 0.5 - radius);
+            if (!(half <= 0.0)) {
+               int y = y0 + row;
+               g.enableScissor((int)Math.floor(view.centerX() - half), y, (int)Math.ceil(view.centerX() + half), y + 1);
+               g.blit(color, WindowMapRenderer.sampler(), x0, y0, x1, y1, 0.0F, 1.0F, 1.0F, 0.0F);
+               g.disableScissor();
+            }
+         }
+      }
+      return true;
    }
 
    /** Цвет мозаики миникарты в точке мира (ARGB, 0 — нет данных или вне окна); для самотеста. */
@@ -819,6 +882,11 @@ public final class MinimapRenderer {
          }
       }
 
+      drawSelf(g, minecraft, view);
+   }
+
+   private static void drawSelf(GuiGraphicsExtractor g, Minecraft minecraft, MinimapRenderer.View view) {
+      Player player = minecraft.player;
       float selfHeadYaw = Mth.rotLerp(renderPartial, player.yHeadRotO, player.getYHeadRot());
       double selfRawX = PlayerViewConeGeometry.directionX(selfHeadYaw);
       double selfRawZ = PlayerViewConeGeometry.directionZ(selfHeadYaw);

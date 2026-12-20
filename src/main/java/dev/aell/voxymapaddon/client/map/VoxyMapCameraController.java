@@ -99,8 +99,10 @@ public final class VoxyMapCameraController {
          double flatRange = dev.aell.voxymapaddon.client.compat.Clamp.clamp(span / (2.0 * Math.tan(Math.toRadians(TOP_DOWN_FOV) * 0.5)), TOP_DOWN_MIN_RANGE, MAX_RANGE);
          // first a pure pivot about the centre point (same distance and lens), then, already looking straight down,
          // the lens change: from above it only shrinks how much hills lean, so the turn reads as a pivot, not a flight
-         double turn = smooth(topDown / PIVOT_SHARE);
-         double lens = smooth((topDown - PIVOT_SHARE) / (1.0 - PIVOT_SHARE));
+         // without the orthographic setting the top-down view keeps the 3D lens: the whole switch is the turn
+         boolean ortho = VoxyMapSettings.ortho2D();
+         double turn = ortho ? smooth(topDown / PIVOT_SHARE) : smooth(topDown);
+         double lens = ortho ? smooth((topDown - PIVOT_SHARE) / (1.0 - PIVOT_SHARE)) : 0.0;
          double blendedRange = Math.exp(Math.log(range) + (Math.log(flatRange) - Math.log(range)) * lens);
          float blendedFov = (float)Math.toDegrees(2.0 * Math.atan(span / (2.0 * blendedRange)));
          range = blendedRange;

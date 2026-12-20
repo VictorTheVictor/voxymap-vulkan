@@ -431,6 +431,10 @@ public final class SettingsModel {
       switch (entry) {
          case PAUSE -> s = toggle(entry, VoxyMapSettings::pauseSingleplayer, VoxyMapSettings::togglePauseSingleplayer);
          case CLASSIC_CONTROLS -> s = toggle(entry, VoxyMapSettings::classicControls, VoxyMapSettings::toggleClassicControls);
+         case ORTHO_2D -> {
+            s = toggle(entry, VoxyMapSettings::ortho2D, VoxyMapSettings::toggleOrtho2D);
+            s.enabled = () -> !VoxyMapSettings.classicControls();
+         }
          case SPEED -> {
             s = new Setting(entry, Kind.STEPPER);
             s.value = () -> String.format(Locale.ROOT, "%.2f×", VoxyMapSettings.cameraSpeedMultiplier());
@@ -605,6 +609,7 @@ public final class SettingsModel {
          case WAYPOINT_RANGE -> s = choice(entry, VoxyMapSettings.WaypointRange.class, VoxyMapSettings::waypointRange, VoxyMapSettings::cycleWaypointRange, SettingsModel::rangeLabel);
          case WAYPOINT_BEAMS -> s = toggle(entry, VoxyMapSettings::waypointBeams, VoxyMapSettings::toggleWaypointBeams);
          case MINIMAP -> s = toggle(entry, minimapOn, VoxyMapSettings::toggleMinimap);
+         case MINIMAP_3D -> s = toggle(entry, VoxyMapSettings::minimap3D, VoxyMapSettings::toggleMinimap3D);
          case MINIMAP_ROTATE -> s = toggle(entry, VoxyMapSettings::minimapRotates, VoxyMapSettings::toggleMinimapRotates);
          case MINIMAP_COLORS -> s = choice(
             entry, VoxyMapSettings.MinimapColors.class, VoxyMapSettings::minimapColors, VoxyMapSettings::cycleMinimapColors, v -> t(v.translationKey())

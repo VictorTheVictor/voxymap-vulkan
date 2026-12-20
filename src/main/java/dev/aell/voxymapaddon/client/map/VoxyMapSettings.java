@@ -35,6 +35,8 @@ public final class VoxyMapSettings {
    private static boolean loaded = false;
    private static boolean pauseSingleplayer = true;
    private static boolean classicControls = false;
+   private static boolean ortho2D = false;
+   private static boolean minimap3D = false;
    private static double cameraSpeedMultiplier = 1.0;
    /** Сырые настройки интеграции с сервером (ключи по префиксам {@link ServerMapIntegration#settingsKeyPrefixes()}). */
    private static final Map<String, String> integrationProps = new ConcurrentHashMap<>();
@@ -223,6 +225,8 @@ public final class VoxyMapSettings {
 
          pauseSingleplayer = readBoolean(properties.getProperty("pauseSingleplayer"), pauseSingleplayer);
          classicControls = readBoolean(properties.getProperty("classicControls"), classicControls);
+         ortho2D = readBoolean(properties.getProperty("ortho2D"), ortho2D);
+         minimap3D = readBoolean(properties.getProperty("minimap3D"), minimap3D);
          cameraSpeedMultiplier = clamp(readDouble(properties.getProperty("cameraSpeedMultiplier"), cameraSpeedMultiplier), 0.25, 4.0);
          integrationProps.clear();
          List<String> integrationPrefixes = ServerMapIntegration.get().settingsKeyPrefixes();
@@ -377,6 +381,8 @@ public final class VoxyMapSettings {
       Properties properties = new Properties();
       properties.setProperty("pauseSingleplayer", Boolean.toString(pauseSingleplayer));
       properties.setProperty("classicControls", Boolean.toString(classicControls));
+      properties.setProperty("ortho2D", Boolean.toString(ortho2D));
+      properties.setProperty("minimap3D", Boolean.toString(minimap3D));
       properties.setProperty("cameraSpeedMultiplier", String.format(Locale.ROOT, "%.2f", cameraSpeedMultiplier));
       integrationProps.forEach(properties::setProperty);
       properties.setProperty("waypointsEnabled", Boolean.toString(waypointsEnabled));
@@ -468,6 +474,30 @@ public final class VoxyMapSettings {
    public static boolean classicControls() {
       load();
       return classicControls;
+   }
+
+   /** Top-down 2D through a long lens from far above, so hills do not lean (an orthographic look). */
+   public static boolean ortho2D() {
+      load();
+      return ortho2D;
+   }
+
+   /** Experimental: the minimap shows Voxy's 3D terrain from a tilted camera above the player. */
+   public static boolean minimap3D() {
+      load();
+      return minimap3D;
+   }
+
+   public static void toggleMinimap3D() {
+      load();
+      minimap3D = !minimap3D;
+      save();
+   }
+
+   public static void toggleOrtho2D() {
+      load();
+      ortho2D = !ortho2D;
+      save();
    }
 
    public static void toggleClassicControls() {

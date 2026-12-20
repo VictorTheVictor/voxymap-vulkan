@@ -27,6 +27,7 @@ public final class MapHelpOverlay {
       List<Row> rows = new ArrayList<>();
       rows.add(new Row("drag", "@lmb"));
       rows.add(new Row("menu", "@rmb"));
+      rows.add(new Row("rotate", "@mmb"));
       rows.add(new Row("wheel", "@wheel"));
       rows.add(new Row("move", "W", "A", "S", "D"));
       rows.add(new Row("fast", "Shift"));

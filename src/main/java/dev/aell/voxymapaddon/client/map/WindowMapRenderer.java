@@ -32,12 +32,26 @@ public final class WindowMapRenderer {
    private static final Method GET_OR_CREATE = resolveGetOrCreate();
    private static boolean rendering;
    private static boolean failed;
-   private static RenderTarget target;
-   private static final Matrix4f VIEW_PROJECTION = new Matrix4f();
-   private static double cameraX;
-   private static double cameraY;
-   private static double cameraZ;
-   private static boolean hasFrame;
+   /** Отдельный кадр со своим вьюпортом Voxy: окно карты и миникарта не делят цель и матрицы. */
+   public static final class Slot {
+      final Object viewportKey;
+      final String label;
+      RenderTarget target;
+      final Matrix4f viewProjection = new Matrix4f();
+      double cameraX;
+      double cameraY;
+      double cameraZ;
+      boolean hasFrame;
+
+      Slot(Object viewportKey, String label) {
+         this.viewportKey = viewportKey;
+         this.label = label;
+      }
+   }
+
+   public static final Slot WINDOW = new Slot(VIEWPORT_KEY, "VoxyMap window map");
+   public static final Slot MINIMAP = new Slot(new Object(), "VoxyMap minimap");
+   private static Object activeKey = VIEWPORT_KEY;
 
    private WindowMapRenderer() {
    }
@@ -51,7 +65,7 @@ public final class WindowMapRenderer {
          return null;
       } else {
          try {
-            return GET_OR_CREATE.invoke(selector, VIEWPORT_KEY);
+            return GET_OR_CREATE.invoke(selector, activeKey);
          } catch (RuntimeException | LinkageError | ReflectiveOperationException var2) {
             fail(var2);
             return null;
@@ -75,7 +89,11 @@ public final class WindowMapRenderer {
    }
 
    public static boolean render(VoxyMapCameraController.Pose pose, int width, int height) {
-      hasFrame = false;
+      return render(WINDOW, pose, width, height);
+   }
+
+   public static boolean render(Slot slot, VoxyMapCameraController.Pose pose, int width, int height) {
+      slot.hasFrame = false;
       if (status() == WindowMapRenderer.Status.READY && width > 0 && height > 0) {
          int targetWidth = Math.min(width, 2048);
          int targetHeight = Math.min(height, 2048);
@@ -83,11 +101,12 @@ public final class WindowMapRenderer {
          boolean var11;
          try {
             VoxyRenderSystem system = IVoxyRenderSystemHolder.getNullable();
-            if (target == null) {
-               target = new TextureTarget("VoxyMap window map", targetWidth, targetHeight, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
-            } else if (target.width != targetWidth || target.height != targetHeight) {
-               target.resize(targetWidth, targetHeight);
+            if (slot.target == null) {
+               slot.target = new TextureTarget(slot.label, targetWidth, targetHeight, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
+            } else if (slot.target.width != targetWidth || slot.target.height != targetHeight) {
+               slot.target.resize(targetWidth, targetHeight);
             }
+            RenderTarget target = slot.target;
 
             RenderSystem.getDevice()
                .createCommandEncoder()
@@ -99,6 +118,7 @@ public final class WindowMapRenderer {
                .rotationYXZ((float) Math.PI - (float)Math.toRadians(pose.yaw()), -((float)Math.toRadians(pose.pitch())), 0.0F);
             Matrix4f modelView = new Matrix4f().rotation(rotation.conjugate(new Quaternionf()));
             rendering = true;
+            activeKey = slot.viewportKey;
             WindowMapState.rendering = true;
             Viewport<?> viewport = system.setupViewport(projectionMatrix, modelView, NO_FOG, targetWidth, targetHeight, pose.x(), pose.y(), pose.z());
             if (viewport != null) {
@@ -111,11 +131,11 @@ public final class WindowMapRenderer {
                } finally {
                   dev.aell.voxymapaddon.client.compat.Gx.endVulkanWork();
                }
-               VIEW_PROJECTION.set(projectionMatrix).mul(modelView);
-               cameraX = pose.x();
-               cameraY = pose.y();
-               cameraZ = pose.z();
-               hasFrame = true;
+               slot.viewProjection.set(projectionMatrix).mul(modelView);
+               slot.cameraX = pose.x();
+               slot.cameraY = pose.y();
+               slot.cameraZ = pose.z();
+               slot.hasFrame = true;
                return true;
             }
 
@@ -125,6 +145,7 @@ public final class WindowMapRenderer {
             return false;
          } finally {
             rendering = false;
+            activeKey = VIEWPORT_KEY;
             WindowMapState.rendering = false;
          }
 
@@ -135,7 +156,11 @@ public final class WindowMapRenderer {
    }
 
    public static GpuTextureView colorView() {
-      return hasFrame && target != null ? target.getColorTextureView() : null;
+      return colorView(WINDOW);
+   }
+
+   public static GpuTextureView colorView(Slot slot) {
+      return slot.hasFrame && slot.target != null ? slot.target.getColorTextureView() : null;
    }
 
    public static GpuSampler sampler() {
@@ -143,10 +168,15 @@ public final class WindowMapRenderer {
    }
 
    public static double[] project(double worldX, double worldY, double worldZ) {
-      if (!hasFrame) {
+      return project(WINDOW, worldX, worldY, worldZ);
+   }
+
+   public static double[] project(Slot slot, double worldX, double worldY, double worldZ) {
+      if (!slot.hasFrame) {
          return null;
       } else {
-         Vector4f clip = VIEW_PROJECTION.transform(new Vector4f((float)(worldX - cameraX), (float)(worldY - cameraY), (float)(worldZ - cameraZ), 1.0F));
+         Vector4f clip = slot.viewProjection
+            .transform(new Vector4f((float)(worldX - slot.cameraX), (float)(worldY - slot.cameraY), (float)(worldZ - slot.cameraZ), 1.0F));
          if (clip.w <= 0.05F) {
             return null;
          } else {
@@ -160,10 +190,14 @@ public final class WindowMapRenderer {
    }
 
    public static void release() {
-      hasFrame = false;
-      if (target != null) {
-         target.destroyBuffers();
-         target = null;
+      release(WINDOW);
+   }
+
+   public static void release(Slot slot) {
+      slot.hasFrame = false;
+      if (slot.target != null) {
+         slot.target.destroyBuffers();
+         slot.target = null;
       }
    }
 

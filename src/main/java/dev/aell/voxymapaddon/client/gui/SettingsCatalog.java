@@ -79,6 +79,7 @@ public final class SettingsCatalog {
       PAUSE(SettingsCatalog.Group.GENERAL, "screen.voxymapaddon.settings.pause", SettingsCatalog.Availability.EVERYWHERE, false),
       SPEED(SettingsCatalog.Group.GENERAL, "screen.voxymapaddon.settings.speed", SettingsCatalog.Availability.EVERYWHERE, false),
       CLASSIC_CONTROLS(SettingsCatalog.Group.GENERAL, "screen.voxymapaddon.settings.classiccontrols", SettingsCatalog.Availability.EVERYWHERE, false),
+      ORTHO_2D(SettingsCatalog.Group.GENERAL, "screen.voxymapaddon.settings.ortho2d", SettingsCatalog.Availability.EVERYWHERE, false),
       FOOTSTEPS(SettingsCatalog.Group.GENERAL, "screen.voxymapaddon.settings.footsteps", SettingsCatalog.Availability.EVERYWHERE, false),
       FOOTSTEP_FADE(SettingsCatalog.Group.GENERAL, "screen.voxymapaddon.settings.footstepfade", SettingsCatalog.Availability.EVERYWHERE, false),
       HOVERED_BIOME(SettingsCatalog.Group.GENERAL, "screen.voxymapaddon.settings.hoveredbiome", SettingsCatalog.Availability.EVERYWHERE, false),
@@ -126,6 +127,7 @@ public final class SettingsCatalog {
 
       // 4. Миникарта
       MINIMAP(SettingsCatalog.Group.MINIMAP, "screen.voxymapaddon.settings.minimap", SettingsCatalog.Availability.EVERYWHERE, false),
+      MINIMAP_3D(SettingsCatalog.Group.MINIMAP, "screen.voxymapaddon.settings.minimap3d", SettingsCatalog.Availability.EVERYWHERE, false),
       MINIMAP_ROTATE(SettingsCatalog.Group.MINIMAP, "screen.voxymapaddon.settings.minimaprotate", SettingsCatalog.Availability.EVERYWHERE, false),
       MINIMAP_SHAPE(SettingsCatalog.Group.MINIMAP, "screen.voxymapaddon.settings.minimapshape", SettingsCatalog.Availability.EVERYWHERE, false),
       MINIMAP_SIZE(SettingsCatalog.Group.MINIMAP, "screen.voxymapaddon.settings.minimapsize", SettingsCatalog.Availability.EVERYWHERE, false),
