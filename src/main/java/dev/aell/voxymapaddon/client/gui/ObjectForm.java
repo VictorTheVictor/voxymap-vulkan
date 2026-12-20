@@ -53,6 +53,7 @@ public final class ObjectForm implements MapForm {
    private Dropdown<MapObjectType> typeBox;
    private Dropdown<ObjectSize> sizeBox;
    private Dropdown<String> parentBox;
+   private Button rollButton;
    private final Button[] pointButtons = new Button[4];
    private final List<AbstractWidget> widgets = new ArrayList<>();
    private int panelX;
@@ -87,7 +88,10 @@ public final class ObjectForm implements MapForm {
       values.x = x;
       values.y = y;
       values.z = z;
-      return new ObjectForm(worldId, null, values, listener);
+      ObjectForm form = new ObjectForm(worldId, null, values, listener);
+      // a ready name, selected so typing replaces it
+      form.rollName();
+      return form;
    }
 
    public static ObjectForm edit(MapObject object, ObjectForm.Listener listener) {
@@ -143,7 +147,11 @@ public final class ObjectForm implements MapForm {
       int rightW = inner - half - 6;
       int y = this.panelY + 24;
 
-      this.nameBox = this.add(new EditBox(font, left, y + 10, half, 20, Component.translatable("screen.voxymapaddon.object.field.name")));
+      this.nameBox = this.add(new EditBox(font, left, y + 10, half - 24, 20, Component.translatable("screen.voxymapaddon.object.field.name")));
+      this.rollButton = this.add(Button.builder(Component.empty(), pressed -> this.rollName())
+         .bounds(left + half - 20, y + 10, 20, 20)
+         .tooltip(Tooltip.create(Component.translatable("screen.voxymapaddon.object.random_name.tooltip")))
+         .build());
       this.nameBox.setMaxLength(64);
       this.nameBox.setValue(this.values.name == null ? "" : this.values.name);
       this.nameBox.setResponder(value -> {
@@ -216,6 +224,26 @@ public final class ObjectForm implements MapForm {
       }
       this.add(Button.builder(Component.translatable("gui.cancel"), pressed -> this.listener.cancelled()).bounds(bx, y, left + inner - bx, 20).build());
       return List.copyOf(this.widgets);
+   }
+
+   /** A made-up name (name-engine, US towns), not one already used in this world. */
+   private void rollName() {
+      java.util.Set<String> taken = new java.util.HashSet<>();
+      for (MapObject object : MapObjectStore.forWorld(this.worldId)) {
+         if (object.name != null) {
+            taken.add(object.name.trim().toLowerCase(Locale.ROOT));
+         }
+      }
+      String name = dev.aell.voxymapaddon.client.objects.PlaceNames.generate(taken);
+      if (name != null) {
+         this.values.name = name;
+         if (this.nameBox != null) {
+            this.nameBox.setValue(name);
+            this.nameBox.moveCursorToEnd(false);
+            this.nameBox.setHighlightPos(0);
+         }
+         this.error = null;
+      }
    }
 
    /** None, then the nearest other objects (not this one or its own parts). */
@@ -489,6 +517,9 @@ public final class ObjectForm implements MapForm {
             graphics.text(font, lines.get(i), this.panelX + 10, lineY, color);
             lineY += 9 + 2;
          }
+      }
+      if (this.rollButton != null) {
+         dev.aell.voxymapaddon.client.ui.style.Icons.DICE.draw(graphics, this.rollButton.getX() + 6, this.rollButton.getY() + 6, 0xFFFFFFFF);
       }
       int mouseX = this.mouseX;
       int mouseY = this.mouseY;
