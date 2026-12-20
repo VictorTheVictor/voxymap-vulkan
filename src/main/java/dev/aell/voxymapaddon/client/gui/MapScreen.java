@@ -196,7 +196,8 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
    private double lastHoverCursorPickMouseX = Double.NaN;
    private double lastHoverCursorPickMouseY = Double.NaN;
    private MapScreen.TextInputKind textInputKind = null;
-   private WaypointForm waypointForm;
+   private MapForm waypointForm;
+   private final MapObjectLayer objectLayer = new MapObjectLayer();
    private final WaypointPanel waypointPanel = new WaypointPanel(this.waypointPanelHost());
    private int waypointsButtonX = -1;
    private int waypointsButtonY = -1;
@@ -464,6 +465,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       this.syncWorldCamera();
       if (MapScreenshot.markersOnlyFrame()) {
          this.drawFlagMarkers(g);
+         this.drawMapObjects(g);
          this.drawWaypoints(g, -1, -1);
          this.drawMobMarkers(g, -1, -1);
          this.drawPlayerMarkers(g, -1, -1);
@@ -2939,6 +2941,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          this.drawSchematicPlacements(g, mouseX, mouseY);
       }
 
+      this.drawMapObjects(g);
       this.drawWaypoints(g, mouseX, mouseY);
       if (live) {
          this.drawMobMarkers(g, mouseX, mouseY);
@@ -4030,7 +4033,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
             }
 
             this.lastProjectedWaypoints = List.copyOf(projected);
-            if (this.waypointForm != null) {
+            if (this.waypointForm instanceof WaypointForm) {
                double[] pending = this.waypointForm.previewPosition();
                MapScreen.ScreenPoint pendingPoint = this.projectToScreen(pending[0], pending[1], pending[2]);
                if (pendingPoint != null) {
@@ -4344,6 +4347,56 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       }
    }
 
+   private void beginAddObject(double worldX, double worldY, double worldZ) {
+      String worldId = this.currentVoxyWorldId();
+      if (worldId != null) {
+         this.openWaypointForm(ObjectForm.create(worldId, worldX, worldY, worldZ, this.objectFormListener()));
+      }
+   }
+
+   private void beginEditObject(dev.aell.voxymapaddon.client.objects.MapObject object) {
+      this.openWaypointForm(ObjectForm.edit(object, this.objectFormListener()));
+   }
+
+   private ObjectForm.Listener objectFormListener() {
+      return new ObjectForm.Listener() {
+         @Override
+         public void saved(dev.aell.voxymapaddon.client.objects.MapObject object) {
+            MapScreen.this.closeWaypointForm();
+         }
+
+         @Override
+         public void deleted(dev.aell.voxymapaddon.client.objects.MapObject object) {
+            MapScreen.this.closeWaypointForm();
+            MapScreen.this.showTransientMessage(Component.translatable("screen.voxymapaddon.object.deleted", object.name));
+         }
+
+         @Override
+         public void cancelled() {
+            MapScreen.this.closeWaypointForm();
+         }
+      };
+   }
+
+   /** Settlements and other named places, under the waypoints. */
+   private void drawMapObjects(GuiGraphicsExtractor g) {
+      String worldId = this.currentVoxyWorldId();
+      if (worldId == null || !this.markersVisible()) {
+         return;
+      }
+      MapObjectLayer.Projector projector = (x, y, z) -> {
+         MapScreen.ScreenPoint point = this.projectToScreen(x, y, z);
+         return point == null ? null : new float[]{point.fx, point.fy};
+      };
+      ObjectForm form = this.waypointForm instanceof ObjectForm open ? open : null;
+      dev.aell.voxymapaddon.client.objects.MapObject preview = form == null ? null : form.preview();
+      this.objectLayer.draw(g, this.minecraft.font, projector, dev.aell.voxymapaddon.client.objects.MapObjectStore.forWorld(worldId), preview,
+         form == null ? null : form.editedId(), this.width, this.height);
+      if (preview != null) {
+         MapObjectLayer.handles(g, this.minecraft.font, projector, preview, form.pickingPoint() - 1);
+      }
+   }
+
    private WaypointForm.Listener waypointFormListener() {
       return new WaypointForm.Listener() {
          {
@@ -4370,11 +4423,13 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       };
    }
 
-   private void openWaypointForm(WaypointForm form) {
+   private void openWaypointForm(MapForm form) {
       this.closeWaypointForm();
       this.cancelTextInput();
       this.contextMenu.close();
-      form.setHint(Component.translatable("screen.voxymapaddon.waypoint.map_hint"));
+      if (form instanceof WaypointForm) {
+         form.setHint(Component.translatable("screen.voxymapaddon.waypoint.map_hint"));
+      }
       this.waypointForm = form;
       this.installWaypointForm();
    }
@@ -4408,6 +4463,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
 
    private void drawWaypointForm(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
       if (this.waypointForm != null) {
+         this.waypointForm.mouse(mouseX, mouseY);
          this.waypointForm.extractPanel(g, this.minecraft.font);
 
          for (AbstractWidget widget : this.waypointForm.widgets()) {
@@ -4483,9 +4539,18 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
                   this.showTransientMessage(Component.translatable("screen.voxymapaddon.context.copied", new Object[]{bx, by, bz}));
                }));
                items.add(new MapContextMenu.Item(Component.translatable("screen.voxymapaddon.context.shape"), true, () -> this.shapes.open(bx, bz)));
-               // map objects (villages, regions, borders...) will live in their own overlay layer: placeholder for now
+               // map objects: settlements for now (rivers, streets, regions later)
                items.add(new MapContextMenu.Item(Component.translatable("screen.voxymapaddon.context.add_object"), true,
-                  () -> this.showTransientMessage(Component.translatable("screen.voxymapaddon.context.add_object.soon"))));
+                  () -> this.beginAddObject(wx, wy, wz)));
+               dev.aell.voxymapaddon.client.objects.MapObject near = this.objectLayer.objectAt(mouseX, mouseY);
+               if (near != null) {
+                  items.add(new MapContextMenu.Item(Component.translatable("screen.voxymapaddon.context.edit_object", near.name), true,
+                     () -> this.beginEditObject(near)));
+                  items.add(new MapContextMenu.Item(Component.translatable("screen.voxymapaddon.context.delete_object", near.name), true, () -> {
+                     dev.aell.voxymapaddon.client.objects.MapObjectStore.remove(near);
+                     this.showTransientMessage(Component.translatable("screen.voxymapaddon.object.deleted", near.name));
+                  }));
+               }
                // телепорт — и в другое измерение своего мира (execute in); у другого мира сервера — нельзя, это другой сервер
                boolean otherWorld = this.foreignView() && this.viewedEntry.key().seedHash() != dev.aell.voxymapaddon.client.bobby.WorldKey.seedHash(this.minecraft.level);
                if (this.canTeleport() && !otherWorld) {
@@ -4528,7 +4593,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
 
    private void moveWaypointFormTo(double mouseX, double mouseY) {
       if (this.waypointForm != null) {
-         WaypointForm form = this.waypointForm;
+         MapForm form = this.waypointForm;
          this.pickSurfaceAt(mouseX, mouseY, surface -> {
             if (this.waypointForm == form) {
                if (surface != null) {
@@ -6071,7 +6136,9 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          return true;
       } else if (this.waypointForm != null) {
          if (keyCode == 41) {
-            this.closeWaypointForm();
+            if (!this.waypointForm.escape()) {
+               this.closeWaypointForm();
+            }
          } else if ((keyCode == 40 || keyCode == 88) && !(this.getFocused() instanceof Button)) {
             ui().click();
             this.waypointForm.submit();

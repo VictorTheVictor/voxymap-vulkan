@@ -26,7 +26,7 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
-public final class WaypointForm {
+public final class WaypointForm implements MapForm {
    public static final int NAME_MAX_LENGTH = 64;
    private static final int PANEL_MAX_WIDTH = 320;
    private static final int FIELD_HEIGHT = 20;
