@@ -100,6 +100,16 @@ public final class ObjectForm implements MapForm {
       return form;
    }
 
+   /** A new object from a traced shape (river, sea, peak, wand region), with a name to suit it. */
+   public static ObjectForm create(String worldId, MapObject template, ObjectForm.Listener listener) {
+      MapObject values = template.copy();
+      values.worldId = worldId;
+      values.name = "";
+      ObjectForm form = new ObjectForm(worldId, null, values, listener);
+      form.rollName();
+      return form;
+   }
+
    public static ObjectForm edit(MapObject object, ObjectForm.Listener listener) {
       return new ObjectForm(object.worldId, object, object.copy(), listener);
    }
@@ -240,7 +250,7 @@ public final class ObjectForm implements MapForm {
             taken.add(object.name.trim().toLowerCase(Locale.ROOT));
          }
       }
-      String name = dev.aell.voxymapaddon.client.objects.PlaceNames.generate(taken);
+      String name = dev.aell.voxymapaddon.client.objects.PlaceNames.styled(this.values, taken);
       if (name != null) {
          this.values.name = name;
          if (this.nameBox != null) {

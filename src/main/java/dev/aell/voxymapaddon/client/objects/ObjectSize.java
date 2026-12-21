@@ -8,7 +8,17 @@ package dev.aell.voxymapaddon.client.objects;
 public enum ObjectSize {
    VILLAGE(3, 1.0F, 0.35, 8.0, 0xFFE9DDB4),
    TOWN(4, 1.25F, 0.9, 32.0, 0xFFF3C766),
-   CITY(5, 1.6F, 2.0, 128.0, 0xFFFF9F5A);
+   CITY(5, 1.6F, 2.0, 128.0, 0xFFFF9F5A),
+   STREAM(0, 0.9F, 0.2, 6.0, 0xFF9CCFFF),
+   RIVER(0, 1.1F, 0.3, 24.0, 0xFF7FBFFF),
+   GREAT_RIVER(0, 1.35F, 0.5, 96.0, 0xFF5FAEFF),
+   LAKE(0, 1.1F, 0.25, 16.0, 0xFF8CC8FF),
+   SEA(0, 1.6F, 1.0, 128.0, 0xFF6AB4F5),
+   OCEAN(0, 2.2F, 4.0, 1024.0, 0xFF4E9FEA),
+   AREA(0, 1.2F, 0.5, 64.0, 0xFFE8D9A8),
+   LAND(0, 1.8F, 4.0, 512.0, 0xFFF0E2B6),
+   HILL(3, 0.9F, 0.3, 12.0, 0xFFC4A585),
+   MOUNTAIN(4, 1.15F, 0.6, 64.0, 0xFFE2D6CA);
 
    /** Dot radius, GUI pixels. */
    public final int dot;

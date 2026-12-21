@@ -4401,6 +4401,133 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       this.openWaypointForm(ObjectForm.edit(object, this.objectFormListener()));
    }
 
+   // ------------------------------------------------------------------ naming rivers, seas, peaks
+
+   /** Shown at the top while a trace runs, or null. */
+   private String traceStatus;
+   private dev.aell.voxymapaddon.client.objects.FeatureTracer.Wand wand;
+   private dev.aell.voxymapaddon.client.objects.MapObject wandShape;
+   private boolean wandBusy;
+   private boolean wandPressPending;
+   private double wandPressX;
+   private double wandPressY;
+   private int wandPressMode;
+
+   /** Finds the river, sea or peak under the point and opens the form with its shape and a name to suit it. */
+   private void nameFeatureAt(double x, double z) {
+      String worldId = this.currentVoxyWorldId();
+      dev.aell.voxymapaddon.client.objects.FeatureTracer.Sampler sampler = dev.aell.voxymapaddon.client.objects.FeatureTracer.sampler();
+      dev.aell.voxymapaddon.client.objects.FeatureTracer.Heights heights = dev.aell.voxymapaddon.client.objects.FeatureTracer.heights();
+      if (worldId == null || sampler == null || heights == null || this.traceStatus != null) {
+         return;
+      }
+      List<dev.aell.voxymapaddon.client.objects.MapObject> named = new ArrayList<>();
+      for (dev.aell.voxymapaddon.client.objects.MapObject object : dev.aell.voxymapaddon.client.objects.MapObjectStore.forWorld(worldId)) {
+         named.add(object.copy());
+      }
+      List<dev.aell.voxymapaddon.client.objects.MapObject> rivers = named.stream().filter(o -> o.kind() == dev.aell.voxymapaddon.client.objects.MapObjectType.RIVER).toList();
+      this.traceStatus = "screen.voxymapaddon.feature.tracing";
+      // how far off the water a click may land and still mean it: a few pixels at the current zoom
+      double reach = Math.max(16.0, 8.0 * this.blocksPerPixel);
+      dev.aell.voxymapaddon.client.objects.FeatureTracer.kindAt(sampler, x, z, reach).thenCompose(kind -> switch (kind) {
+         case "river" -> dev.aell.voxymapaddon.client.objects.FeatureTracer.river(sampler, x, z, reach, rivers);
+         case "ocean" -> dev.aell.voxymapaddon.client.objects.FeatureTracer.sea(sampler, x, z, reach);
+         default -> dev.aell.voxymapaddon.client.objects.FeatureTracer.peak(heights, x, z, named);
+      }).whenComplete((result, error) -> this.minecraft.execute(() -> {
+         this.traceStatus = null;
+         if (error != null) {
+            dev.aell.voxymapaddon.client.VoxyMapClient.LOGGER.warn("Feature trace failed", error);
+         }
+         if (this.minecraft.gui.screen() != this) {
+            return;
+         }
+         if (result == null) {
+            this.showTransientMessage(Component.translatable("screen.voxymapaddon.feature.failed"));
+         } else if (result.template() == null) {
+            this.showTransientMessage(Component.translatable(result.error(), result.argument() == null ? "" : result.argument()));
+         } else if (this.waypointForm == null && worldId.equals(this.currentVoxyWorldId())) {
+            this.openWaypointForm(ObjectForm.create(worldId, result.template(), this.objectFormListener()));
+         }
+      }));
+   }
+
+   private void startWand(double x, double z) {
+      dev.aell.voxymapaddon.client.objects.FeatureTracer.Sampler sampler = dev.aell.voxymapaddon.client.objects.FeatureTracer.sampler();
+      if (sampler == null) {
+         return;
+      }
+      this.wand = new dev.aell.voxymapaddon.client.objects.FeatureTracer.Wand(sampler, x, z);
+      this.wandShape = null;
+      this.wandClick(x, z, 0);
+   }
+
+   /** mode 0 new selection, 1 add, 2 take away. */
+   private void wandClick(double x, double z, int mode) {
+      dev.aell.voxymapaddon.client.objects.FeatureTracer.Wand current = this.wand;
+      if (current == null || this.wandBusy) {
+         return;
+      }
+      this.wandBusy = true;
+      current.click(x, z, mode).whenComplete((result, error) -> this.minecraft.execute(() -> {
+         if (this.wand != current) {
+            return;
+         }
+         this.wandBusy = false;
+         if (result == null) {
+            this.showTransientMessage(Component.translatable("screen.voxymapaddon.feature.failed"));
+         } else if (result.template() != null) {
+            this.wandShape = result.template();
+         } else {
+            if ("screen.voxymapaddon.wand.empty".equals(result.error())) {
+               this.wandShape = null;
+            }
+            this.showTransientMessage(Component.translatable(result.error()));
+         }
+      }));
+   }
+
+   private void confirmWand() {
+      String worldId = this.currentVoxyWorldId();
+      if (this.wandShape != null && worldId != null && !this.wandBusy) {
+         dev.aell.voxymapaddon.client.objects.MapObject shape = this.wandShape;
+         this.cancelWand();
+         this.openWaypointForm(ObjectForm.create(worldId, shape, this.objectFormListener()));
+      }
+   }
+
+   private void cancelWand() {
+      this.wand = null;
+      this.wandShape = null;
+      this.wandBusy = false;
+      this.wandPressPending = false;
+   }
+
+   private void drawFeatureBanner(GuiGraphicsExtractor g) {
+      Component text = null;
+      if (this.wand != null) {
+         text = Component.translatable(this.wandBusy ? "screen.voxymapaddon.wand.busy" : "screen.voxymapaddon.wand.banner");
+      } else if (this.traceStatus != null) {
+         text = Component.translatable(this.traceStatus);
+      }
+      if (text == null) {
+         return;
+      }
+      // at the bottom, clear of the panels along the top
+      List<net.minecraft.util.FormattedCharSequence> lines = this.minecraft.font.split(text, Math.min(320, this.width - 40));
+      int w = 0;
+      for (net.minecraft.util.FormattedCharSequence line : lines) {
+         w = Math.max(w, this.minecraft.font.width(line));
+      }
+      w += 16;
+      int h = lines.size() * 10 + 6;
+      int x = (this.width - w) / 2;
+      int y = this.height - h - 8;
+      dev.aell.voxymapaddon.client.ui.Shape.fill(g, x, y, w, h, 6.0F, 0xE0141418);
+      for (int i = 0; i < lines.size(); i++) {
+         g.text(this.minecraft.font, lines.get(i), x + 8, y + 4 + i * 10, 0xFFFFFFFF, false);
+      }
+   }
+
    private ObjectForm.Listener objectFormListener() {
       return new ObjectForm.Listener() {
          @Override
@@ -4435,13 +4562,15 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          return point == null ? null : new float[]{point.fx, point.fy};
       };
       ObjectForm form = this.waypointForm instanceof ObjectForm open ? open : null;
-      dev.aell.voxymapaddon.client.objects.MapObject preview = form == null ? null : form.preview();
+      dev.aell.voxymapaddon.client.objects.MapObject preview = form == null ? this.wandShape : form.preview();
       String selected = this.selectedObjectId != null && this.selectedObjectId.startsWith("place:") ? this.selectedObjectId.substring(6) : null;
+      this.objectLayer.mouse(this.lastMouseX, this.lastMouseY);
       this.objectLayer.draw(g, this.minecraft.font, projector, dev.aell.voxymapaddon.client.objects.MapObjectStore.forWorld(worldId), preview,
          form == null ? null : form.editedId(), selected, this.width, this.height);
-      if (preview != null) {
+      if (preview != null && form != null) {
          MapObjectLayer.handles(g, this.minecraft.font, projector, preview, form.pickingPoint() - 1);
       }
+      this.drawFeatureBanner(g);
    }
 
    private WaypointForm.Listener waypointFormListener() {
@@ -4589,6 +4718,9 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
                // map objects: settlements for now (rivers, streets, regions later)
                items.add(new MapContextMenu.Item(Component.translatable("screen.voxymapaddon.context.add_object"), true,
                   () -> this.beginAddObject(wx, wy, wz)));
+               items.add(new MapContextMenu.Item(Component.translatable("screen.voxymapaddon.context.name_feature"), this.traceStatus == null,
+                  () -> this.nameFeatureAt(wx, wz)));
+               items.add(new MapContextMenu.Item(Component.translatable("screen.voxymapaddon.context.wand"), true, () -> this.startWand(wx, wz)));
                dev.aell.voxymapaddon.client.objects.MapObject near = this.objectLayer.objectAt(mouseX, mouseY);
                if (near != null) {
                   items.add(new MapContextMenu.Item(Component.translatable("screen.voxymapaddon.context.edit_object", near.name), true,
@@ -5778,6 +5910,14 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          return this.modeBar.mouseClicked(event.x(), event.y(), event.button());
       }
 
+      if (this.wand != null && event.button() == 1 && this.waypointForm == null && !this.isInsideSettingsPanel(event.x(), event.y())) {
+         // a click (not a drag, which still pans) picks; Shift adds, Ctrl or Alt takes away
+         this.wandPressPending = true;
+         this.wandPressX = event.x();
+         this.wandPressY = event.y();
+         this.wandPressMode = event.hasShiftDown() ? 1 : event.hasControlDown() || event.hasAltDown() ? 2 : 0;
+      }
+
       if (this.contextMenu.click(event.x(), event.y())) {
          return true;
       } else if (this.mapShareSelectionActive) {
@@ -5985,6 +6125,16 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          super.mouseReleased(event);
       }
 
+      if (event.button() == 1 && this.wandPressPending) {
+         this.wandPressPending = false;
+         if (this.wand != null && Math.hypot(event.x() - this.wandPressX, event.y() - this.wandPressY) <= 4.0) {
+            MapScreen.GroundPoint at = this.mapPointAt(event.x(), event.y());
+            if (at != null) {
+               this.wandClick(at.x, at.z, this.wandPressMode);
+            }
+         }
+      }
+
       if (event.button() == 1) {
          this.dragging = false;
          if (this.pinPressPending) {
@@ -6180,6 +6330,13 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
 
          return true;
       } else if (this.contextMenu.keyPressed(keyCode)) {
+         return true;
+      } else if (this.wand != null && this.waypointForm == null && (keyCode == 41 || keyCode == 40 || keyCode == 88)) {
+         if (keyCode == 41) {
+            this.cancelWand();
+         } else {
+            this.confirmWand();
+         }
          return true;
       } else if (this.waypointForm != null) {
          if (keyCode == 41) {

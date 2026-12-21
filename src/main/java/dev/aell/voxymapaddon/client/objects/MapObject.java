@@ -31,6 +31,13 @@ public final class MapObject {
    public String key;
    /** Detail of the source, such as the village structure ("minecraft:village_desert"). */
    public String source;
+   /** Shape: null or "POINT", "LINE", "AREA" (see {@link MapObjectType.Geometry}). */
+   public String geometry;
+   /** LINE: points as {x, z}, and the width in blocks. */
+   public java.util.List<double[]> line;
+   public double width;
+   /** AREA: rings of {x, z} points, filled even-odd. */
+   public java.util.List<java.util.List<double[]>> rings;
 
    public MapObject() {
    }
@@ -41,6 +48,59 @@ public final class MapObject {
 
    public ObjectSize objectSize() {
       return ObjectSize.parse(this.size);
+   }
+
+   public MapObjectType.Geometry shape() {
+      if ("LINE".equals(this.geometry) && this.line != null && this.line.size() >= 2) {
+         return MapObjectType.Geometry.LINE;
+      }
+      if ("AREA".equals(this.geometry) && this.rings != null && !this.rings.isEmpty()) {
+         return MapObjectType.Geometry.AREA;
+      }
+      return MapObjectType.Geometry.POINT;
+   }
+
+   /** {minX, minZ, maxX, maxZ} of the shape (the point itself for a point). */
+   public double[] bounds() {
+      double[] b = {this.x, this.z, this.x, this.z};
+      switch (this.shape()) {
+         case LINE -> grow(b, this.line);
+         case AREA -> this.rings.forEach(ring -> grow(b, ring));
+         default -> {
+         }
+      }
+      return b;
+   }
+
+   private static void grow(double[] b, java.util.List<double[]> points) {
+      for (double[] p : points) {
+         b[0] = Math.min(b[0], p[0]);
+         b[1] = Math.min(b[1], p[1]);
+         b[2] = Math.max(b[2], p[0]);
+         b[3] = Math.max(b[3], p[1]);
+      }
+   }
+
+   private static java.util.List<double[]> copyPoints(java.util.List<double[]> points) {
+      if (points == null) {
+         return null;
+      }
+      java.util.List<double[]> out = new java.util.ArrayList<>(points.size());
+      for (double[] p : points) {
+         out.add(p.clone());
+      }
+      return out;
+   }
+
+   private static java.util.List<java.util.List<double[]>> copyRings(java.util.List<java.util.List<double[]>> rings) {
+      if (rings == null) {
+         return null;
+      }
+      java.util.List<java.util.List<double[]>> out = new java.util.ArrayList<>(rings.size());
+      for (java.util.List<double[]> ring : rings) {
+         out.add(copyPoints(ring));
+      }
+      return out;
    }
 
    public boolean hasPath() {
@@ -70,6 +130,10 @@ public final class MapObject {
       out.auto = this.auto;
       out.key = this.key;
       out.source = this.source;
+      out.geometry = this.geometry;
+      out.line = copyPoints(this.line);
+      out.width = this.width;
+      out.rings = copyRings(this.rings);
       return out;
    }
 
@@ -87,5 +151,9 @@ public final class MapObject {
       this.labelA = from.labelA == null ? null : from.labelA.clone();
       this.labelB = from.labelB == null ? null : from.labelB.clone();
       this.labelC = from.labelC == null ? null : from.labelC.clone();
+      this.geometry = from.geometry;
+      this.line = copyPoints(from.line);
+      this.width = from.width;
+      this.rings = copyRings(from.rings);
    }
 }

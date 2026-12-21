@@ -89,4 +89,70 @@ public final class PlaceNames {
       }
       return fallback;
    }
+
+   private static final java.util.regex.Pattern FEATURE_WORD = java.util.regex.Pattern.compile(
+      "(?i)\\b(lake|river|creek|bay|sea|ocean|mount|mountain|hill|forest|woods|desert|plains|marsh|lakes)\\b");
+
+   /**
+    * A name dressed for what the object is: "Lake X", "X River", "Mount X", "X Forest". Settlements get the bare
+    * name. A base name that already reads as a feature ("Fosno Lake") is rolled again, so it does not double up.
+    */
+   public static String styled(MapObject values, Set<String> taken) {
+      MapObjectType type = values.kind();
+      String fallback = null;
+      for (int i = 0; i < 12; i++) {
+         String base = generate(taken);
+         if (base == null) {
+            return null;
+         }
+         if (type != MapObjectType.SETTLEMENT && FEATURE_WORD.matcher(base).find()) {
+            fallback = base;
+            continue;
+         }
+         String name = style(type, values.objectSize(), values.source, base);
+         if (!taken.contains(name.toLowerCase(Locale.ROOT))) {
+            return name;
+         }
+         fallback = name;
+      }
+      return fallback == null ? null : style(type, values.objectSize(), values.source, fallback);
+   }
+
+   static String style(MapObjectType type, ObjectSize size, String source, String base) {
+      return switch (type) {
+         case SETTLEMENT -> base;
+         case RIVER -> size == ObjectSize.STREAM ? base + " Creek" : base + " River";
+         case WATER -> switch (size) {
+            case OCEAN -> base + " Ocean";
+            case SEA -> base + " Sea";
+            default -> "bay".equals(source) ? base + " Bay" : "Lake " + base;
+         };
+         case PEAK -> size == ObjectSize.MOUNTAIN ? "Mount " + base : base + " Hill";
+         case REGION -> {
+            String suffix = regionSuffix(source);
+            yield suffix == null ? base : base + " " + suffix;
+         }
+      };
+   }
+
+   /** What a land region of this biome is called. */
+   private static String regionSuffix(String biome) {
+      if (biome == null) {
+         return null;
+      }
+      String b = biome.toLowerCase(Locale.ROOT);
+      String[][] table = {
+         {"mushroom", "Isle"}, {"badlands", "Badlands"}, {"desert", "Desert"}, {"savanna", "Savanna"}, {"swamp", "Marsh"},
+         {"jungle", "Jungle"}, {"cherry", "Grove"}, {"grove", "Grove"}, {"taiga", "Woods"}, {"forest", "Forest"},
+         {"meadow", "Meadows"}, {"peaks", "Mountains"}, {"slopes", "Heights"}, {"windswept", "Highlands"},
+         {"ice", "Tundra"}, {"snowy_plains", "Tundra"}, {"beach", "Strand"}, {"plains", "Plains"}, {"ocean", "Waters"},
+         {"river", "Waters"}
+      };
+      for (String[] row : table) {
+         if (b.contains(row[0])) {
+            return row[1];
+         }
+      }
+      return null;
+   }
 }
