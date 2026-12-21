@@ -64,6 +64,7 @@ public class VoxyMapClient implements ClientModInitializer {
          dev.aell.voxymapaddon.client.bobby.LiveIngest.init();
       }
       dev.aell.voxymapaddon.client.map.Map2dEngine.init();
+      dev.aell.voxymapaddon.client.objects.VillageDetector.init();
       net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(dev.aell.voxymapaddon.client.map.MapLayers::renderCap);
       if (System.getProperty("voxymap.selfTest") != null) {
          SelfTest.install();

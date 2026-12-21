@@ -821,5 +821,8 @@
   "screen.voxymapaddon.object.random_name.tooltip": "New random name (made up from US town names)",
   "screen.voxymapaddon.objects.filter.places": "Places",
   "screen.voxymapaddon.objects.add_part": "Add a place inside",
-  "screen.voxymapaddon.objects.place_here": "Place here"
+  "screen.voxymapaddon.objects.place_here": "Place here",
+  "screen.voxymapaddon.settings.detect_villages": "Detect villages",
+  "screen.voxymapaddon.settings.detect_villages.tip": "Finds villages from the world seed (single player) or from bells (servers) and labels them with made-up names.",
+  "screen.voxymapaddon.settings.detect_villages.desc": "Labels villages on the map automatically, with made-up names you can edit."
 }

@@ -22,6 +22,14 @@ public final class MapObjectStore {
    private static final Path TEMP = FILE.resolveSibling(FILE.getFileName() + ".tmp");
    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
    private static final List<MapObject> OBJECTS = new ArrayList<>();
+   /** Keys of found objects the player deleted: never found again. */
+   private static final java.util.Set<String> DISMISSED = new java.util.HashSet<>();
+
+   /** File layout: the objects, and the dismissed keys. (Older files were a bare array of objects.) */
+   private static final class Saved {
+      List<MapObject> objects = new ArrayList<>();
+      List<String> dismissed = new ArrayList<>();
+   }
    private static boolean loaded;
 
    private MapObjectStore() {
@@ -36,8 +44,18 @@ public final class MapObjectStore {
          return;
       }
       try (Reader reader = Files.newBufferedReader(FILE, StandardCharsets.UTF_8)) {
-         List<MapObject> read = GSON.fromJson(reader, new TypeToken<List<MapObject>>() {
-         }.getType());
+         com.google.gson.JsonElement root = com.google.gson.JsonParser.parseReader(reader);
+         List<MapObject> read;
+         if (root.isJsonArray()) {
+            read = GSON.fromJson(root, new TypeToken<List<MapObject>>() {
+            }.getType());
+         } else {
+            Saved saved = GSON.fromJson(root, Saved.class);
+            read = saved == null ? null : saved.objects;
+            if (saved != null && saved.dismissed != null) {
+               DISMISSED.addAll(saved.dismissed);
+            }
+         }
          if (read != null) {
             for (MapObject object : read) {
                if (object != null && object.id != null && object.worldId != null) {
@@ -53,7 +71,10 @@ public final class MapObjectStore {
    private static void save() {
       try {
          try (Writer writer = Files.newBufferedWriter(TEMP, StandardCharsets.UTF_8)) {
-            GSON.toJson(OBJECTS, writer);
+            Saved saved = new Saved();
+            saved.objects = OBJECTS;
+            saved.dismissed = new ArrayList<>(DISMISSED);
+            GSON.toJson(saved, writer);
          }
          Files.move(TEMP, FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
       } catch (IOException e) {
@@ -80,6 +101,20 @@ public final class MapObjectStore {
          }
       }
       return null;
+   }
+
+   /** Whether a found object with this key is already on the map or was deleted. */
+   public static boolean known(String worldId, String key) {
+      ensureLoaded();
+      if (DISMISSED.contains(worldId + "|" + key)) {
+         return true;
+      }
+      for (MapObject object : OBJECTS) {
+         if (key.equals(object.key) && worldId.equals(object.worldId)) {
+            return true;
+         }
+      }
+      return false;
    }
 
    /** Objects that are directly part of {@code parentId}. */
@@ -130,9 +165,12 @@ public final class MapObjectStore {
       return false;
    }
 
-   /** Removes an object; its parts move up to its own parent. */
+   /** Removes an object; its parts move up to its own parent. A found object stays gone. */
    public static void remove(MapObject object) {
       ensureLoaded();
+      if (object.auto && object.key != null) {
+         DISMISSED.add(object.worldId + "|" + object.key);
+      }
       for (MapObject child : children(object.id)) {
          child.parentId = object.parentId;
       }

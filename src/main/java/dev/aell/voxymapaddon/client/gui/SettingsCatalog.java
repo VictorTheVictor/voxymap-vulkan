@@ -81,6 +81,7 @@ public final class SettingsCatalog {
       CLASSIC_CONTROLS(SettingsCatalog.Group.GENERAL, "screen.voxymapaddon.settings.classiccontrols", SettingsCatalog.Availability.EVERYWHERE, false),
       ORTHO_2D(SettingsCatalog.Group.GENERAL, "screen.voxymapaddon.settings.ortho2d", SettingsCatalog.Availability.EVERYWHERE, false),
       FOOTSTEPS(SettingsCatalog.Group.GENERAL, "screen.voxymapaddon.settings.footsteps", SettingsCatalog.Availability.EVERYWHERE, false),
+      DETECT_VILLAGES(SettingsCatalog.Group.GENERAL, "screen.voxymapaddon.settings.detect_villages", SettingsCatalog.Availability.EVERYWHERE, false),
       FOOTSTEP_FADE(SettingsCatalog.Group.GENERAL, "screen.voxymapaddon.settings.footstepfade", SettingsCatalog.Availability.EVERYWHERE, false),
       HOVERED_BIOME(SettingsCatalog.Group.GENERAL, "screen.voxymapaddon.settings.hoveredbiome", SettingsCatalog.Availability.EVERYWHERE, false),
       MAP_COORDINATES(SettingsCatalog.Group.GENERAL, "screen.voxymapaddon.settings.mapcoordinates", SettingsCatalog.Availability.EVERYWHERE, false),

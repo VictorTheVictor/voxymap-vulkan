@@ -25,6 +25,12 @@ public final class MapObject {
    public double[] labelA;
    public double[] labelB;
    public double[] labelC;
+   /** Found by the mod (a village from the seed...) rather than placed by hand. */
+   public boolean auto;
+   /** What it was made from, unique per world for found objects: "village@12,-40", "river@...". */
+   public String key;
+   /** Detail of the source, such as the village structure ("minecraft:village_desert"). */
+   public String source;
 
    public MapObject() {
    }
@@ -61,6 +67,9 @@ public final class MapObject {
       out.labelA = this.labelA == null ? null : this.labelA.clone();
       out.labelB = this.labelB == null ? null : this.labelB.clone();
       out.labelC = this.labelC == null ? null : this.labelC.clone();
+      out.auto = this.auto;
+      out.key = this.key;
+      out.source = this.source;
       return out;
    }
 

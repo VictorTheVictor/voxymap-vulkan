@@ -442,6 +442,7 @@ public final class SettingsModel {
             s.plus = () -> VoxyMapSettings.changeCameraSpeed(0.25);
          }
          case FOOTSTEPS -> s = toggle(entry, VoxyMapSettings::footstepsEnabled, VoxyMapSettings::toggleFootsteps);
+         case DETECT_VILLAGES -> s = toggle(entry, VoxyMapSettings::detectVillages, VoxyMapSettings::toggleDetectVillages);
          case FOOTSTEP_FADE -> {
             s = choice(
                entry,

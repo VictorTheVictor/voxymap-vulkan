@@ -4423,6 +4423,9 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
 
    /** Settlements and other named places, under the waypoints. */
    private void drawMapObjects(GuiGraphicsExtractor g) {
+      if (!this.foreignView()) {
+         dev.aell.voxymapaddon.client.objects.VillageDetector.lookAt(this.viewCenterX, this.viewCenterZ);
+      }
       String worldId = this.currentVoxyWorldId();
       if (worldId == null || !this.markersVisible()) {
          return;
