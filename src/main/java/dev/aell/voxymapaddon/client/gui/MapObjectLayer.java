@@ -260,7 +260,7 @@ final class MapObjectLayer {
          float[] mid = new float[4];
          at(path, lengths, length / 2.0F, mid);
          g.pose().pushMatrix();
-         g.pose().translate(mid[0] - total / 2.0F, mid[1] - 4.0F * scale);
+         g.pose().translate(mid[0] - total / 2.0F, mid[1] - 10.0F * scale);
          g.pose().scale(scale, scale);
          g.text(font, name, 0, 0, color, true);
          g.pose().popMatrix();
@@ -285,7 +285,8 @@ final class MapObjectLayer {
          g.pose().translate(place[0], place[1]);
          g.pose().rotate((float)Math.atan2(place[3], place[2]));
          g.pose().scale(scale, scale);
-         g.text(font, new String(Character.toChars(codepoints[i])), Math.round(-widths[i] / scale / 2.0F), -4, color, true);
+         // a river's name runs down the middle of the water; any other sits on its line, like writing on a ruled page
+         g.text(font, new String(Character.toChars(codepoints[i])), Math.round(-widths[i] / scale / 2.0F), follow ? -4 : -10, color, true);
          g.pose().popMatrix();
          s += widths[i] + spread;
       }
@@ -309,12 +310,7 @@ final class MapObjectLayer {
       if (c == null) {
          c = new float[]{(a[0] + b[0]) / 2.0F, (a[1] + b[1]) / 2.0F};
       }
-      if (a[0] > b[0]) {
-         // read left to right whichever end was placed first
-         float[] t = a;
-         a = b;
-         b = t;
-      }
+      // the name starts at A and runs toward B (upside down too, if B is to the left: round the far side of a hill)
       // quadratic curve that passes through C halfway along
       float px = 2.0F * c[0] - (a[0] + b[0]) / 2.0F;
       float py = 2.0F * c[1] - (a[1] + b[1]) / 2.0F;
@@ -453,7 +449,7 @@ final class MapObjectLayer {
          if (object.hasPath()) {
             this.drawPathLabel(g, font, projector, object, at, alpha, editing);
          } else {
-            this.lineLabels(g, font, object, line, alpha, width, height);
+            this.lineLabels(g, font, object, line, alpha * riverTextAlpha(object, bpp), riverTextScale(object, bpp), width, height);
          }
       }
       float[] box = box(List.of(line));
@@ -468,8 +464,24 @@ final class MapObjectLayer {
    }
 
    /** The river's name along the river, once per stretch of screen, always following its bends. */
-   private void lineLabels(GuiGraphicsExtractor g, Font font, MapObject object, float[] line, float alpha, int width, int height) {
-      float scale = object.scale();
+   /**
+    * A river's name fits inside its water: letters no taller than the river is wide on screen (font glyphs are 8 units
+    * tall), at most the size's own.
+    */
+   private static float riverTextScale(MapObject object, double bpp) {
+      float across = (float)(Math.max(1.0, object.width) / bpp);
+      return Math.min(object.scale(), across * 0.8F / 8.0F);
+   }
+
+   /** Too narrow on screen for its name to be read: the name fades out, and comes back as you zoom in. */
+   private static float riverTextAlpha(MapObject object, double bpp) {
+      return Math.clamp((riverTextScale(object, bpp) - 0.4F) / 0.15F, 0.0F, 1.0F);
+   }
+
+   private void lineLabels(GuiGraphicsExtractor g, Font font, MapObject object, float[] line, float alpha, float scale, int width, int height) {
+      if (alpha <= 0.02F) {
+         return;
+      }
       float text = font.width(object.name) * scale;
       // a window of river a bit longer than the name: smoothing it shortens it a little on tight bends
       float window = text * 1.4F + 8.0F;
@@ -490,7 +502,8 @@ final class MapObjectLayer {
       if (first < 0.0F) {
          return;
       }
-      int color = Ui.withAlpha(0xFFFFFFFF, alpha);
+      // a quiet pale blue, so the name reads as the water's and not over the land
+      int color = Ui.withAlpha(0xFFCFE6FF, alpha * 0.85F);
       float usable = Math.max(0.0F, last - first - window);
       int count = usable <= 0.0F ? 1 : Math.max(1, (int)(usable / Math.max(window * 3.0F, 260.0F)) + 1);
       float[] place = new float[4];

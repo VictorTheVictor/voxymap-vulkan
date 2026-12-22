@@ -105,6 +105,16 @@ public final class WaypointSyncSettings {
       }
    }
 
+   /** Sync settings of one world id moved to another (see bobby.LegacyWorlds). */
+   public static void moveWorld(String from, String to) {
+      load();
+      WaypointSyncSettings.Config config = byWorld.remove(from);
+      if (config != null) {
+         byWorld.putIfAbsent(to, config);
+         save();
+      }
+   }
+
    public static void save() {
       Properties properties = new Properties();
       byWorld.forEach((worldId, config) -> {

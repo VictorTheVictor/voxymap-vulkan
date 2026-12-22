@@ -366,6 +366,19 @@ public final class WaypointManager {
       }
    }
 
+   /** Waypoints saved under one world id moved to another (see LegacyWorlds); how many moved. */
+   public static synchronized int moveWorld(String from, String to) {
+      load();
+      List<WaypointManager.Waypoint> old = byWorld.remove(from);
+      if (old == null || old.isEmpty()) {
+         return 0;
+      }
+      byWorld.computeIfAbsent(to, key -> new CopyOnWriteArrayList<>()).addAll(old);
+      localVersion++;
+      save();
+      return old.size();
+   }
+
    public static void save() {
       Properties properties = WaypointCodec.serialize(byWorld);
       AtomicPropertiesWriter.save(CONFIG_PATH, BACKUP_PATH, TEMP_PATH, properties, "VoxyMap waypoints");

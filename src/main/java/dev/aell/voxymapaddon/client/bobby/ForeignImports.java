@@ -44,7 +44,7 @@ public final class ForeignImports {
 
       Job(WorldKey key) {
          this.key = key;
-         this.id = new WorldId(ResourceKey.create(Registries.DIMENSION, key.dimension()), key.seedHash());
+         this.id = WorldId.foreign(key);
       }
    }
 

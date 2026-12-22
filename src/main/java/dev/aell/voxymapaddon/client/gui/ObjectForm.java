@@ -186,7 +186,7 @@ public final class ObjectForm implements MapForm {
       int inner = this.panelW - 20;
       this.messageLines = inner >= 360 ? 1 : 2;
       int messageH = this.messageLines * (9 + 2) + 2;
-      this.panelH = 24 + 34 * 3 + 24 + 24 + messageH + 20 + 8;
+      this.panelH = 24 + 34 * 3 + 24 + messageH + 20 + 8;
       this.panelX = (screenWidth - this.panelW) / 2;
       int top = preferredTop >= 0 ? preferredTop : (screenHeight - this.panelH) / 2;
       this.panelY = Math.max(2, Math.min(top, screenHeight - this.panelH - 2));
@@ -271,17 +271,7 @@ public final class ObjectForm implements MapForm {
       }
       y += 24;
 
-      int pointW = (inner - 3 * 4) / 4;
-      for (int i = 0; i < 4; i++) {
-         int index = i;
-         int bx = left + i * (pointW + 4);
-         int bw = i == 3 ? left + inner - bx : pointW;
-         Button button = this.add(Button.builder(Component.empty(), pressed -> this.pointPressed(index)).bounds(bx, y, bw, 20).build());
-         button.setTooltip(Tooltip.create(Component.translatable("screen.voxymapaddon.object.point." + "abcs".charAt(i) + ".tooltip")));
-         this.pointButtons[i] = button;
-      }
       this.refreshPointButtons();
-      y += 24;
 
       this.messageY = y + 2;
       y += messageH;
@@ -454,13 +444,18 @@ public final class ObjectForm implements MapForm {
 
    @Override
    public boolean mapPress(double x, double y, int button, boolean shift, boolean ctrl) {
-      return this.editor != null && this.editor.press(x, y, button, shift, ctrl);
+      if (this.editor != null) {
+         return this.editor.press(x, y, button, shift, ctrl);
+      }
+      return button == 1 && this.dotPress(x, y, ctrl);
    }
 
    @Override
    public void mapDrag(double x, double y) {
       if (this.editor != null) {
          this.editor.drag(x, y);
+      } else if (this.dotDrag >= 0 && this.values.hasPath()) {
+         this.dotDrag(x, y);
       }
    }
 
@@ -469,6 +464,7 @@ public final class ObjectForm implements MapForm {
       if (this.editor != null) {
          this.editor.release(x, y);
       }
+      this.dotDrag = -1;
    }
 
    @Override
@@ -480,6 +476,8 @@ public final class ObjectForm implements MapForm {
    public void extractMap(GuiGraphicsExtractor graphics) {
       if (this.editor != null) {
          this.editor.extractMap(graphics);
+      } else {
+         this.drawDots(graphics);
       }
    }
 
@@ -553,33 +551,184 @@ public final class ObjectForm implements MapForm {
    }
 
    private void refreshPointButtons() {
-      if (this.pointButtons[0] == null) {
+      // while the shape is edited the panel steps aside so the whole map can be used
+      for (AbstractWidget widget : this.widgets) {
+         widget.setVisible(this.editor == null);
+      }
+      this.hint = Component.translatable("screen.voxymapaddon.object.hint");
+   }
+
+   // ------------------------------------------------------------------ the name's line: red start, blue direction, green bend
+
+   private static final int DOT_A = 0;
+   private static final int DOT_B = 1;
+   private static final int DOT_C = 2;
+   private static final int[] DOT_COLORS = {0xFFE5484D, 0xFF3E8BFF, 0xFF46C25A};
+   /** The dot being dragged, or -1. */
+   private int dotDrag = -1;
+
+   private boolean dotsShown() {
+      // a river's name runs along it by itself: its dots only once it has a line of its own
+      return this.map != null && this.editor == null
+         && (this.values.shape() != MapObjectType.Geometry.LINE || this.values.hasPath());
+   }
+
+   /** Height the name sits at: the ground for a shape (as drawn), the object's own height for a point. */
+   private double labelY() {
+      double[] p = this.previewPosition();
+      if (this.values.shape() == MapObjectType.Geometry.POINT) {
+         return p[1];
+      }
+      return MapObjectLayer.groundY(p[0], p[2], p[1], MapObjectLayer.water(this.values));
+   }
+
+   /**
+    * Screen positions of the three dots: where the line is, or (no line yet) along the plain name, from the start of
+    * its text to the end, so the first drag starts from what is on screen.
+    */
+   private float[][] dotScreens() {
+      MapObjectLayer.Projector projector = this.map.projector();
+      if (this.values.hasPath()) {
+         double[][] world = {this.values.labelA, this.values.labelB, this.values.labelC};
+         float[][] out = new float[3][];
+         for (int i = 0; i < 3; i++) {
+            double[] w = world[i];
+            if (w == null) {
+               continue;
+            }
+            out[i] = projector.project(w[0], w[1], w[2]);
+         }
+         if (out[0] == null || out[1] == null) {
+            return null;
+         }
+         if (out[2] == null) {
+            out[2] = new float[]{(out[0][0] + out[1][0]) / 2.0F, (out[0][1] + out[1][1]) / 2.0F};
+         }
+         return out;
+      }
+      double[] p = this.previewPosition();
+      float[] at = projector.project(p[0], this.labelY(), p[2]);
+      if (at == null) {
+         return null;
+      }
+      Font font = net.minecraft.client.Minecraft.getInstance().font;
+      float scale = this.values.scale();
+      String name = this.nameBox != null ? this.nameBox.getValue() : this.values.name == null ? "" : this.values.name;
+      float half = Math.max(16.0F, font.width(name) * scale / 2.0F);
+      float textH = 8.0F * scale;
+      // the middle of the text, as the plain name is drawn
+      float cy = this.values.hideDot || this.values.shape() != MapObjectType.Geometry.POINT ? at[1]
+         : at[1] - this.values.objectSize().dot - 3.0F - textH / 2.0F;
+      // the line runs just under the text, which sits on it
+      float line = cy + 6.0F * scale;
+      return new float[][]{{at[0] - half, line}, {at[0] + half, line}, {at[0], line}};
+   }
+
+   /** Turns the dots on screen into a line on the ground, the first time one is dragged. */
+   private boolean makePath(float[][] screens) {
+      double y = this.labelY();
+      double[][] world = new double[3][];
+      for (int i = 0; i < 3; i++) {
+         double[] g = this.map.ground(screens[i][0], screens[i][1], y);
+         if (g == null) {
+            return false;
+         }
+         world[i] = new double[]{g[0], y, g[1]};
+      }
+      this.values.labelA = world[DOT_A];
+      this.values.labelB = world[DOT_B];
+      this.values.labelC = world[DOT_C];
+      return true;
+   }
+
+   private boolean dotPress(double x, double y, boolean ctrl) {
+      if (!this.dotsShown() || this.contains(x, y)) {
+         return false;
+      }
+      float[][] screens = this.dotScreens();
+      if (screens == null) {
+         return false;
+      }
+      int best = -1;
+      double bestD = 7.0;
+      // the bend dot first: at a straight line it sits between the others
+      for (int i : new int[]{DOT_C, DOT_A, DOT_B}) {
+         double d = Math.hypot(x - screens[i][0], y - screens[i][1]);
+         if (d < bestD) {
+            bestD = d;
+            best = i;
+         }
+      }
+      if (best < 0) {
+         return false;
+      }
+      if (ctrl) {
+         // Ctrl+click: a plain name again
+         this.values.labelA = null;
+         this.values.labelB = null;
+         this.values.labelC = null;
+         return true;
+      }
+      if (!this.values.hasPath() && !this.makePath(screens)) {
+         return false;
+      }
+      if (this.values.labelC == null) {
+         double[] a = this.values.labelA;
+         double[] b = this.values.labelB;
+         this.values.labelC = new double[]{(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0, (a[2] + b[2]) / 2.0};
+      }
+      this.dotDrag = best;
+      return true;
+   }
+
+   private void dotDrag(double x, double y) {
+      double[][] dots = {this.values.labelA, this.values.labelB, this.values.labelC};
+      double[] moving = dots[this.dotDrag];
+      double[] g = this.map.ground(x, y, moving[1]);
+      if (g == null) {
          return;
       }
-      double[][] points = {this.values.labelA, this.values.labelB, this.values.labelC};
-      for (int i = 0; i < 3; i++) {
-         String key = "screen.voxymapaddon.object.point." + "abc".charAt(i);
-         Component text = Component.translatable(key);
-         if (this.pick == i + 1) {
-            text = Component.literal("\u25B6 ").append(text).withStyle(ChatFormatting.YELLOW);
-         } else if (points[i] != null) {
-            text = Component.literal("\u2714 ").append(text).withStyle(ChatFormatting.GREEN);
-         }
-         this.pointButtons[i].setMessage(text);
+      if (this.dotDrag == DOT_C) {
+         moving[0] = g[0];
+         moving[2] = g[1];
+         return;
       }
-      this.pointButtons[2].active = this.values.labelA != null && this.values.labelB != null || this.pick == 3;
-      this.pointButtons[3].setMessage(Component.translatable("screen.voxymapaddon.object.point.straight"));
-      this.pointButtons[3].active = this.values.labelA != null || this.values.labelB != null;
-      // placing a label point: the panel steps aside so the whole map can be clicked
-      for (AbstractWidget widget : this.widgets) {
-         widget.setVisible(this.pick == PICK_OBJECT && this.editor == null);
+      // the bend keeps its place relative to the two ends: along the line and off to its side
+      double[] a = this.values.labelA;
+      double[] b = this.values.labelB;
+      double[] c = this.values.labelC;
+      double dx = b[0] - a[0];
+      double dz = b[2] - a[2];
+      double len2 = dx * dx + dz * dz;
+      double t = len2 < 1.0E-9 ? 0.5 : ((c[0] - a[0]) * dx + (c[2] - a[2]) * dz) / len2;
+      double side = len2 < 1.0E-9 ? 0.0 : ((c[0] - a[0]) * -dz + (c[2] - a[2]) * dx) / len2;
+      moving[0] = g[0];
+      moving[2] = g[1];
+      dx = b[0] - a[0];
+      dz = b[2] - a[2];
+      c[0] = a[0] + dx * t - dz * side;
+      c[2] = a[2] + dz * t + dx * side;
+   }
+
+   private void drawDots(GuiGraphicsExtractor g) {
+      if (!this.dotsShown()) {
+         return;
       }
-      this.hint = Component.translatable(switch (this.pick) {
-         case 1 -> "screen.voxymapaddon.object.pick.a";
-         case 2 -> "screen.voxymapaddon.object.pick.b";
-         case 3 -> "screen.voxymapaddon.object.pick.c";
-         default -> "screen.voxymapaddon.object.hint";
-      });
+      float[][] screens = this.dotScreens();
+      if (screens == null) {
+         return;
+      }
+      if (!this.values.hasPath()) {
+         // where the name's line is now: a thin guide from start to end
+         MapObjectLayer.polyline(g, new float[]{screens[0][0], screens[0][1], screens[1][0], screens[1][1]}, false, 1.0F, 0x80FFFFFF);
+      }
+      for (int i : new int[]{DOT_A, DOT_B, DOT_C}) {
+         float x = screens[i][0];
+         float y = screens[i][1];
+         float r = i == this.dotDrag ? 3.5F : 2.5F;
+         Shape.fill(g, x - r - 1.0F, y - r - 1.0F, 2.0F * r + 2.0F, 2.0F * r + 2.0F, r + 1.0F, 0xE0101014);
+         Shape.fill(g, x - r, y - r, 2.0F * r, 2.0F * r, r, DOT_COLORS[i]);
+      }
    }
 
    @Override
@@ -658,6 +807,15 @@ public final class ObjectForm implements MapForm {
          default -> {
             // put by hand: no longer follows the shape
             this.labelAuto = false;
+            // the name's line comes along
+            double dx = x - this.previewPosition()[0];
+            double dz = z - this.previewPosition()[2];
+            for (double[] dot : new double[][]{this.values.labelA, this.values.labelB, this.values.labelC}) {
+               if (dot != null) {
+                  dot[0] += dx;
+                  dot[2] += dz;
+               }
+            }
             this.values.x = x;
             this.values.y = y;
             this.values.z = z;
@@ -799,7 +957,7 @@ public final class ObjectForm implements MapForm {
          }
       }
       if (this.rollButton != null) {
-         dev.aell.voxymapaddon.client.ui.style.Icons.DICE.draw(graphics, this.rollButton.getX() + 6, this.rollButton.getY() + 6, 0xFFFFFFFF);
+         dev.aell.voxymapaddon.client.ui.style.Icons.SHUFFLE.draw(graphics, this.rollButton.getX() + 6, this.rollButton.getY() + 6, 0xFFFFFFFF);
       }
       int mouseX = this.mouseX;
       int mouseY = this.mouseY;

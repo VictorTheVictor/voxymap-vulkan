@@ -4589,7 +4589,6 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       this.objectLayer.draw(g, this.minecraft.font, projector, dev.aell.voxymapaddon.client.objects.MapObjectStore.forWorld(worldId), preview,
          form == null ? null : form.editedId(), selected, this.width, this.height);
       if (preview != null && form != null) {
-         MapObjectLayer.handles(g, this.minecraft.font, projector, preview, form.pickingPoint() - 1);
          form.extractMap(g);
       }
       this.drawFeatureBanner(g);
@@ -4787,7 +4786,6 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
                   () -> this.beginAddObject(wx, wy, wz)));
                items.add(new MapContextMenu.Item(Component.translatable("screen.voxymapaddon.context.name_feature"), this.traceStatus == null,
                   () -> this.nameFeatureAt(wx, wz)));
-               items.add(new MapContextMenu.Item(Component.translatable("screen.voxymapaddon.context.wand"), true, () -> this.startWand(wx, wz)));
                items.add(new MapContextMenu.Item(Component.translatable("screen.voxymapaddon.context.draw_region"), true, () -> this.drawRegion(wx, wy, wz)));
                dev.aell.voxymapaddon.client.objects.MapObject near = this.objectLayer.objectAt(mouseX, mouseY);
                if (near != null) {
@@ -5641,9 +5639,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
    private String currentVoxyWorldId() {
       if (this.foreignView()) {
          dev.aell.voxymapaddon.client.bobby.WorldKey key = this.viewedEntry.key();
-         return new dev.aell.voxymapaddon.client.bobby.WorldId(
-            net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, key.dimension()), key.seedHash()
-         ).getWorldId();
+         return dev.aell.voxymapaddon.client.bobby.WorldId.foreign(key).getWorldId();
       }
 
       return this.liveVoxyWorldId();
@@ -5904,8 +5900,10 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          return this.contextMenu.click(event.x(), event.y());
       }
 
-      if (this.waypointForm != null && this.waypointForm.editingShape()) {
-         this.setFocused(null);
+      if (this.waypointForm != null && (this.waypointForm.editingShape() || !this.waypointForm.contains(event.x(), event.y()))) {
+         if (this.waypointForm.editingShape()) {
+            this.setFocused(null);
+         }
          if (this.waypointForm.mapPress(event.x(), event.y(), event.button(), event.hasShiftDown(), event.hasControlDown() || event.hasAltDown())) {
             this.formDragging = true;
             return true;
@@ -6179,7 +6177,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
    }
 
    public boolean mouseReleased(MouseButtonEvent event) {
-      if (event.button() == 1 && this.waypointForm != null && this.waypointForm.editingShape()) {
+      if (event.button() == 1 && this.waypointForm != null) {
          this.waypointForm.mapRelease(event.x(), event.y());
          if (this.formDragging) {
             this.formDragging = false;

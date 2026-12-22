@@ -82,6 +82,30 @@ public final class MapObjectStore {
       }
    }
 
+   /** Everything saved under one world id moved to another (see LegacyWorlds); how many places moved. */
+   public static synchronized int moveWorld(String from, String to) {
+      ensureLoaded();
+      int moved = 0;
+      for (MapObject object : OBJECTS) {
+         if (from.equals(object.worldId)) {
+            object.worldId = to;
+            moved++;
+         }
+      }
+      boolean dismissed = false;
+      for (String entry : new ArrayList<>(DISMISSED)) {
+         if (entry.startsWith(from + "|")) {
+            DISMISSED.remove(entry);
+            DISMISSED.add(to + entry.substring(from.length()));
+            dismissed = true;
+         }
+      }
+      if (moved > 0 || dismissed) {
+         save();
+      }
+      return moved;
+   }
+
    public static List<MapObject> forWorld(String worldId) {
       ensureLoaded();
       List<MapObject> out = new ArrayList<>();
