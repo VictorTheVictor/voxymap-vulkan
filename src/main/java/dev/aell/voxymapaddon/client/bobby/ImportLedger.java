@@ -22,8 +22,9 @@ final class ImportLedger {
    private ImportLedger() {
    }
 
+   /** v2: records written while Voxy dropped every 26.4 chunk (lowercase status) listed regions it never took in. */
    private static Path file(Minecraft mc, WorldId world) {
-      return mc.gameDirectory.toPath().resolve("voxymapaddon").resolve("bobby-import-" + world.getWorldId() + ".txt");
+      return mc.gameDirectory.toPath().resolve("voxymapaddon").resolve("bobby-import-v2-" + world.getWorldId() + ".txt");
    }
 
    private static String key(BobbySource.RegionFile f) {
