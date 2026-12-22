@@ -4451,6 +4451,15 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       }));
    }
 
+   /** A new region (a country, a province) drawn round with the pencil. */
+   private void drawRegion(double x, double y, double z) {
+      String worldId = this.currentVoxyWorldId();
+      if (worldId != null) {
+         this.cancelWand();
+         this.openWaypointForm(ObjectForm.draw(worldId, x, y, z, this.objectFormListener()));
+      }
+   }
+
    private void startWand(double x, double z) {
       dev.aell.voxymapaddon.client.objects.FeatureTracer.Sampler sampler = dev.aell.voxymapaddon.client.objects.FeatureTracer.sampler();
       if (sampler == null) {
@@ -4499,10 +4508,8 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       String worldId = this.currentVoxyWorldId();
       if (this.wandShape != null && worldId != null && !this.wandBusy) {
          dev.aell.voxymapaddon.client.objects.MapObject shape = this.wandShape;
-         dev.aell.voxymapaddon.client.objects.FeatureTracer.Wand kept = this.wand;
          this.cancelWand();
-         // the form keeps the wand: more can be added, undone, widened
-         this.openWaypointForm(ObjectForm.create(worldId, shape, kept, this.objectFormListener()));
+         this.openWaypointForm(ObjectForm.create(worldId, shape, this.objectFormListener()));
       }
    }
 
@@ -4556,6 +4563,11 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          public void cancelled() {
             MapScreen.this.closeWaypointForm();
          }
+
+         @Override
+         public void relayout() {
+            MapScreen.this.installWaypointForm();
+         }
       };
    }
 
@@ -4568,10 +4580,8 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       if (worldId == null || !this.markersVisible()) {
          return;
       }
-      MapObjectLayer.Projector projector = (x, y, z) -> {
-         MapScreen.ScreenPoint point = this.projectToScreen(x, y, z);
-         return point == null ? null : new float[]{point.fx, point.fy};
-      };
+      dev.aell.voxymapaddon.client.objects.HeightCache.frame();
+      MapObjectLayer.Projector projector = this.objectProjector();
       ObjectForm form = this.waypointForm instanceof ObjectForm open ? open : null;
       dev.aell.voxymapaddon.client.objects.MapObject preview = form == null ? this.wandShape : form.preview();
       String selected = this.selectedObjectId != null && this.selectedObjectId.startsWith("place:") ? this.selectedObjectId.substring(6) : null;
@@ -4580,6 +4590,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          form == null ? null : form.editedId(), selected, this.width, this.height);
       if (preview != null && form != null) {
          MapObjectLayer.handles(g, this.minecraft.font, projector, preview, form.pickingPoint() - 1);
+         form.extractMap(g);
       }
       this.drawFeatureBanner(g);
    }
@@ -4619,6 +4630,50 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       }
       this.waypointForm = form;
       this.installWaypointForm();
+      form.setMap(this.shapeMapAccess());
+   }
+
+   /** Set while the shape editor has the left button (drawing, dragging a corner). */
+   private boolean formDragging;
+
+   private ShapeEditor.MapAccess shapeMapAccess() {
+      return new ShapeEditor.MapAccess() {
+         @Override
+         public double[] ground(double screenX, double screenY, double y) {
+            MapScreen.GroundPoint p = MapScreen.this.groundAt(screenX, screenY, y);
+            return p == null ? null : new double[]{p.x, p.z};
+         }
+
+         @Override
+         public MapObjectLayer.Projector projector() {
+            return MapScreen.this.objectProjector();
+         }
+
+         @Override
+         public double blocksPerPixel() {
+            return MapScreen.this.blocksPerPixel;
+         }
+      };
+   }
+
+   private MapObjectLayer.Projector objectProjector() {
+      return (x, y, z) -> {
+         MapScreen.ScreenPoint point = this.projectToScreen(x, y, z);
+         return point == null ? null : new float[]{point.fx, point.fy};
+      };
+   }
+
+   /** The point under the mouse on the level {@code planeY} (the map's ground level in 2D). */
+   private MapScreen.GroundPoint groundAt(double mouseX, double mouseY, double planeY) {
+      if (this.mode2D) {
+         return this.mapPointAt(mouseX, mouseY);
+      }
+      VoxyMapPicker.Ray ray = this.mapRayAt(mouseX, mouseY);
+      if (ray == null || Math.abs(ray.directionY()) < 1.0E-6) {
+         return this.mapPointAt(mouseX, mouseY);
+      }
+      double t = (planeY - ray.originY()) / ray.directionY();
+      return t > 0.0 && Double.isFinite(t) ? new MapScreen.GroundPoint(ray.originX() + ray.directionX() * t, ray.originZ() + ray.directionZ() * t) : null;
    }
 
    private void installWaypointForm() {
@@ -4637,6 +4692,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
 
    private void closeWaypointForm() {
       this.pinPressPending = false;
+      this.formDragging = false;
       if (this.waypointForm != null) {
          this.setFocused(null);
 
@@ -4732,6 +4788,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
                items.add(new MapContextMenu.Item(Component.translatable("screen.voxymapaddon.context.name_feature"), this.traceStatus == null,
                   () -> this.nameFeatureAt(wx, wz)));
                items.add(new MapContextMenu.Item(Component.translatable("screen.voxymapaddon.context.wand"), true, () -> this.startWand(wx, wz)));
+               items.add(new MapContextMenu.Item(Component.translatable("screen.voxymapaddon.context.draw_region"), true, () -> this.drawRegion(wx, wy, wz)));
                dev.aell.voxymapaddon.client.objects.MapObject near = this.objectLayer.objectAt(mouseX, mouseY);
                if (near != null) {
                   items.add(new MapContextMenu.Item(Component.translatable("screen.voxymapaddon.context.edit_object", near.name), true,
@@ -5847,6 +5904,14 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          return this.contextMenu.click(event.x(), event.y());
       }
 
+      if (this.waypointForm != null && this.waypointForm.editingShape()) {
+         this.setFocused(null);
+         if (this.waypointForm.mapPress(event.x(), event.y(), event.button(), event.hasShiftDown(), event.hasControlDown() || event.hasAltDown())) {
+            this.formDragging = true;
+            return true;
+         }
+      }
+
       if (this.waypointPanel.isVisible() && this.waypointPanel.contains(event.x(), event.y())) {
          return this.waypointPanel.mouseClicked(event.x(), event.y(), event.button());
       }
@@ -6062,7 +6127,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          super.mouseClicked(event, isInside);
          return true;
       } else {
-         if (event.button() == 1 && !this.uiHidden) {
+         if (event.button() == 1 && !this.uiHidden && !this.waypointForm.editingShape()) {
             // клик по панелям карты при открытой форме: форма закрывается, клик достаётся самой панели
             if (this.dimensionBar.isOpen() || this.dimensionBar.contains(event.x(), event.y())) {
                this.closeWaypointForm();
@@ -6088,7 +6153,6 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          this.setFocused(null);
          if (event.button() == 1) {
             this.pinPressPending = true;
-            this.waypointForm.clickModifiers(event.hasShiftDown(), event.hasControlDown() || event.hasAltDown());
             this.pinPressX = event.x();
             this.pinPressY = event.y();
             this.dragging = true;
@@ -6115,6 +6179,17 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
    }
 
    public boolean mouseReleased(MouseButtonEvent event) {
+      if (event.button() == 1 && this.waypointForm != null && this.waypointForm.editingShape()) {
+         this.waypointForm.mapRelease(event.x(), event.y());
+         if (this.formDragging) {
+            this.formDragging = false;
+            this.dragging = false;
+            this.pinPressPending = false;
+            return true;
+         }
+      }
+      this.formDragging = false;
+
       if (this.modeBar.mouseReleased()) {
          return true;
       }
@@ -6188,6 +6263,11 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
    private static final double PAN_HORIZON_CAP = 4.0;
 
    public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+      if (this.formDragging && this.waypointForm != null) {
+         this.waypointForm.mapDrag(event.x(), event.y());
+         return true;
+      }
+
       if (this.modeBar.mouseDragged(event.x(), event.y())) {
          return true;
       }
@@ -6354,6 +6434,9 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          }
          return true;
       } else if (this.waypointForm != null) {
+         if (this.waypointForm.editingShape() && this.waypointForm.editorKey(keyCode, event.hasControlDown(), event.hasShiftDown())) {
+            return true;
+         }
          if (keyCode == 41) {
             if (!this.waypointForm.escape()) {
                this.closeWaypointForm();

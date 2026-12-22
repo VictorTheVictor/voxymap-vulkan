@@ -982,6 +982,45 @@ public final class FeatureTracer {
    }
 
    // ------------------------------------------------------------------ magic wand
+   /**
+    * The shape with the same-biome patch under (x, z) added or taken away, for the shape editor. The patch is found on
+    * a grid around the click (and the shape), as fine as the shape allows.
+    */
+   public static CompletableFuture<List<List<double[]>>> wandEdit(Sampler sampler, List<List<double[]>> rings, double x, double z, boolean removes) {
+      return CompletableFuture.supplyAsync(() -> {
+         double[] box = ShapeOps.bounds(rings);
+         double minX = box == null ? x : Math.min(box[0], x);
+         double minZ = box == null ? z : Math.min(box[1], z);
+         double maxX = box == null ? x : Math.max(box[2], x);
+         double maxZ = box == null ? z : Math.max(box[3], z);
+         double half = Math.max(maxX - minX, maxZ - minZ) / 2.0 + WAND_RADIUS * WAND_STEP / 2.0;
+         int step = WAND_STEP;
+         while (half / step > 512 && step < 64) {
+            step *= 2;
+         }
+         int radius = (int)Math.ceil(half / step);
+         Field field = new Field(sampler, (minX + maxX) / 2.0, (minZ + maxZ) / 2.0, step, radius);
+         int cell = field.cell(x, z);
+         if (cell < 0) {
+            return null;
+         }
+         Holder<Biome> at = field.biome(cell);
+         if (at == null) {
+            return null;
+         }
+         int category = category(at);
+         IntPredicate same = category == LAND ? i -> at.equals(field.biome(i)) : i -> field.category(i) == category;
+         BitSet patch = Raster.flood(field.size, cell, same, WAND_CAP);
+         BitSet mask = rings == null || rings.isEmpty() ? new BitSet() : Raster.fill(rings, field.ox, field.oz, step, field.size);
+         if (removes) {
+            mask.andNot(patch);
+         } else {
+            mask.or(patch);
+         }
+         return field.rings(mask, 0.8);
+      }, EXEC);
+   }
+
 
    /**
     * A selection built from clicks, like a paint program's magic wand: each click takes the connected patch of the

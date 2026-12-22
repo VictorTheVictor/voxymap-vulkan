@@ -35,12 +35,15 @@ public final class ObjectForm implements MapForm {
    private static final float SCALE_MAX = 3.0F;
    /** Map clicks move the object. */
    private static final int PICK_OBJECT = 0;
-   /** Map clicks add terrain with the magic wand (Ctrl+click takes it away). */
-   private static final int PICK_WAND = 4;
-   /** Shape editing for areas and rivers: made on first use, from the traced selection or the saved outline. */
-   private dev.aell.voxymapaddon.client.objects.FeatureTracer.Wand wand;
-   private boolean clickRemoves;
+   /** Shape changes made here or in the shape editor, for Undo. */
+   private final ShapeEditor.History history = new ShapeEditor.History();
+   /** Open while the shape is edited on the map; the form steps aside meanwhile. */
+   private ShapeEditor editor;
+   private ShapeEditor.MapAccess map;
+   /** Made by drawing it: cancelling the first drawing cancels the object. */
+   private boolean drawing;
    private Button undoButton;
+   private int screenWidth = 400;
    private final String worldId;
    private final MapObject existing;
    private final MapObject values;
@@ -111,18 +114,31 @@ public final class ObjectForm implements MapForm {
       return create(worldId, template, null, listener);
    }
 
-   /** As above, keeping the magic wand the shape was selected with, so it can be added to and undone. */
-   public static ObjectForm create(String worldId, MapObject template, dev.aell.voxymapaddon.client.objects.FeatureTracer.Wand wand,
-      ObjectForm.Listener listener) {
+   private static ObjectForm create(String worldId, MapObject template, Object unused, ObjectForm.Listener listener) {
       MapObject values = template.copy();
       values.worldId = worldId;
       values.name = "";
       ObjectForm form = new ObjectForm(worldId, null, values, listener);
-      form.wand = wand;
-      if (wand != null) {
-         wand.keep();
-      }
       form.rollName();
+      return form;
+   }
+
+   /** A new region drawn with the pencil: the form opens straight into the shape editor. */
+   public static ObjectForm draw(String worldId, double x, double y, double z, ObjectForm.Listener listener) {
+      MapObject values = new MapObject();
+      values.worldId = worldId;
+      values.type = MapObjectType.REGION.name();
+      values.size = ObjectSize.AREA.name();
+      values.geometry = MapObjectType.Geometry.AREA.name();
+      values.rings = new ArrayList<>();
+      values.hideDot = true;
+      values.name = "";
+      values.x = x;
+      values.y = y;
+      values.z = z;
+      ObjectForm form = new ObjectForm(worldId, null, values, listener);
+      form.rollName();
+      form.drawing = true;
       return form;
    }
 
@@ -165,6 +181,7 @@ public final class ObjectForm implements MapForm {
       this.keepValues();
       this.widgets.clear();
       // two columns, so the form fits a short screen (240 GUI pixels at scale 3 on 720p)
+      this.screenWidth = screenWidth;
       this.panelW = Math.max(300, Math.min(420, screenWidth - 24));
       int inner = this.panelW - 20;
       this.messageLines = inner >= 360 ? 1 : 2;
@@ -203,7 +220,12 @@ public final class ObjectForm implements MapForm {
       this.typeLabelY = y;
       this.typeBox = this.add(new Dropdown<>(font, left, y + 10, half, 20, Component.translatable("screen.voxymapaddon.object.field.type"),
          List.of(MapObjectType.values()), this.values.kind(), type -> Component.translatable(type.translationKey()), type -> {
+            boolean wasShape = this.shapeEditable();
             this.values.type = type.name();
+            if (wasShape != this.shapeEditable()) {
+               // a point became a shape or back: the row of shape buttons comes or goes
+               net.minecraft.client.Minecraft.getInstance().execute(this.listener::relayout);
+            }
             if (!type.sizes().contains(this.values.objectSize())) {
                this.values.size = type.sizes().get(0).name();
             }
@@ -226,7 +248,7 @@ public final class ObjectForm implements MapForm {
          int sliderW = inner - 4 * bw - 16;
          this.add(new ScaleSlider(left, y, sliderW, 20));
          int bx = left + sliderW + 4;
-         String[] keys = {"add", "undo", "shrink", "grow"};
+         String[] keys = {"edit", "undo", "shrink", "grow"};
          for (int i = 0; i < 4; i++) {
             int index = i;
             Button button = this.add(Button.builder(Component.translatable("screen.voxymapaddon.object.wand." + keys[i]), pressed -> this.shapeAction(index))
@@ -235,7 +257,7 @@ public final class ObjectForm implements MapForm {
                .build());
             if (i == 1) {
                this.undoButton = button;
-               button.active = this.wand != null && this.wand.canUndo();
+               button.active = this.history.canUndo();
             }
             bx += bw + 4;
          }
@@ -279,23 +301,125 @@ public final class ObjectForm implements MapForm {
       return List.copyOf(this.widgets);
    }
 
+   /** A lake, sea, region or river: a shape (drawn or traced) rather than a point. */
    private boolean shapeEditable() {
-      return this.values.rings != null && !this.values.rings.isEmpty();
+      return this.values.kind().geometry() != MapObjectType.Geometry.POINT;
    }
 
-   /** 0 wand, 1 undo, 2 shrink, 3 grow. */
+   /** 0 edit on the map, 1 undo, 2 shrink, 3 grow. */
    private void shapeAction(int index) {
       this.error = null;
-      if (index == 0) {
-         this.pick = this.pick == PICK_WAND ? PICK_OBJECT : PICK_WAND;
-         this.refreshPointButtons();
+      if (this.map == null) {
          return;
       }
-      dev.aell.voxymapaddon.client.objects.FeatureTracer.Wand wand = this.wand();
-      if (wand == null) {
+      switch (index) {
+         case 0 -> this.openEditor(null);
+         case 1 -> {
+            if (this.history.undo(this.values)) {
+               this.shapeChanged();
+            }
+         }
+         default -> {
+            Component said = new ShapeEditor(this.values, this.history, this.editorOwner(), this.map, ShapeEditor.Tool.POINTS).growBy(index == 3 ? 1 : -1);
+            if (said != null) {
+               this.hint = said;
+            }
+         }
+      }
+      this.refreshUndo();
+   }
+
+   /** Opens the shape editor: the pencil for a shape not drawn yet, the corners for one that is. */
+   private void openEditor(ShapeEditor.Tool tool) {
+      if (this.map == null) {
          return;
       }
-      this.track(index == 1 ? wand.undo() : wand.grow(index == 3 ? 1 : -1), index != 1);
+      this.keepValues();
+      boolean empty = this.values.shape() == MapObjectType.Geometry.POINT;
+      this.labelAuto = this.labelAuto || empty;
+      ShapeEditor.Tool start = tool != null ? tool : empty ? ShapeEditor.Tool.PENCIL : ShapeEditor.Tool.POINTS;
+      this.editor = new ShapeEditor(this.values, this.history, this.editorOwner(), this.map, start);
+      this.pick = PICK_OBJECT;
+      this.refreshPointButtons();
+   }
+
+   /** The name follows the shape (to the middle of it) until it is placed by hand. */
+   private boolean labelAuto;
+
+   private ShapeEditor.Owner editorOwner() {
+      return new ShapeEditor.Owner() {
+         @Override
+         public void shapeChanged() {
+            ObjectForm.this.shapeChanged();
+         }
+
+         @Override
+         public void closed(boolean kept) {
+            ObjectForm.this.editor = null;
+            boolean nothing = ObjectForm.this.values.shape() == MapObjectType.Geometry.POINT;
+            if (ObjectForm.this.drawing && nothing) {
+               // the first drawing was given up: so is the new object
+               ObjectForm.this.listener.cancelled();
+               return;
+            }
+            ObjectForm.this.drawing = false;
+            if (kept && ObjectForm.this.existing == null) {
+               ObjectForm.this.fitSize();
+            }
+            ObjectForm.this.refreshPointButtons();
+            ObjectForm.this.refreshUndo();
+         }
+      };
+   }
+
+   private void refreshUndo() {
+      if (this.undoButton != null) {
+         this.undoButton.active = this.history.canUndo();
+      }
+   }
+
+   /** A new area's size class from how big it came out. */
+   private void fitSize() {
+      if (this.values.shape() != MapObjectType.Geometry.AREA) {
+         return;
+      }
+      double blocks = dev.aell.voxymapaddon.client.objects.ShapeOps.area(this.values.rings);
+      ObjectSize size = switch (this.values.kind()) {
+         case REGION -> blocks > 4_000_000 ? ObjectSize.LAND : ObjectSize.AREA;
+         case WATER -> blocks > 9_000_000 ? ObjectSize.OCEAN : blocks > 600_000 ? ObjectSize.SEA : ObjectSize.LAKE;
+         default -> null;
+      };
+      if (size != null && size != this.values.objectSize()) {
+         this.values.size = size.name();
+         if (this.sizeBox != null) {
+            this.sizeBox.setOptions(this.values.kind().sizes(), size);
+         }
+      }
+   }
+
+   /** The shape moved: the name goes to its middle, unless it was put somewhere by hand. */
+   private void shapeChanged() {
+      this.refreshUndo();
+      if (!this.labelAuto || this.values.hasPath()) {
+         return;
+      }
+      double[] at = null;
+      if (this.values.shape() == MapObjectType.Geometry.AREA) {
+         at = dev.aell.voxymapaddon.client.objects.ShapeOps.pole(this.values.rings);
+      } else if (this.values.shape() == MapObjectType.Geometry.LINE) {
+         at = this.values.line.get(this.values.line.size() / 2);
+      }
+      if (at == null) {
+         return;
+      }
+      this.values.x = Math.round(at[0]);
+      this.values.z = Math.round(at[1]);
+      this.xText = blockText(this.values.x);
+      this.zText = blockText(this.values.z);
+      if (this.xBox != null) {
+         this.xBox.setValue(this.xText);
+         this.zBox.setValue(this.zText);
+      }
    }
 
    /** Up and Down widen or trim the shape, as the Grow and Shrink buttons do. */
@@ -306,62 +430,57 @@ public final class ObjectForm implements MapForm {
             return false;
          }
       }
-      if (!this.shapeEditable()) {
+      if (!this.shapeEditable() || this.values.shape() == MapObjectType.Geometry.POINT) {
          return false;
       }
       this.shapeAction(delta > 0 ? 3 : 2);
       return true;
    }
 
+   // ------------------------------------------------------------------ the shape editor, through the map screen
+
    @Override
-   public void clickModifiers(boolean shift, boolean removes) {
-      this.clickRemoves = removes;
-   }
-
-   private dev.aell.voxymapaddon.client.objects.FeatureTracer.Wand wand() {
-      if (this.wand == null && this.shapeEditable()) {
-         dev.aell.voxymapaddon.client.objects.FeatureTracer.Sampler sampler = dev.aell.voxymapaddon.client.objects.FeatureTracer.sampler();
-         if (sampler != null) {
-            this.wand = new dev.aell.voxymapaddon.client.objects.FeatureTracer.Wand(sampler, this.values.rings);
-         }
+   public void setMap(ShapeEditor.MapAccess map) {
+      this.map = map;
+      if (this.drawing && this.editor == null) {
+         this.openEditor(ShapeEditor.Tool.PENCIL);
       }
-      return this.wand;
    }
 
-   /** Takes a wand result into the form when it is ready: the new outline, and the name's spot if it was not moved. */
-   private void track(java.util.concurrent.CompletableFuture<dev.aell.voxymapaddon.client.objects.FeatureTracer.Result> future, boolean showMargin) {
-      dev.aell.voxymapaddon.client.objects.FeatureTracer.Wand wand = this.wand;
-      future.whenComplete((result, failure) -> net.minecraft.client.Minecraft.getInstance().execute(() -> {
-         if (wand != this.wand) {
-            return;
-         }
-         if (result == null) {
-            this.error = Component.translatable("screen.voxymapaddon.feature.failed");
-         } else if (result.template() == null) {
-            this.error = Component.translatable(result.error());
-         } else {
-            MapObject shape = result.template();
-            this.keepValues();
-            boolean labelUntouched = this.xText.equals(blockText(this.values.x)) && this.zText.equals(blockText(this.values.z));
-            this.values.rings = shape.rings;
-            if (this.values.shape() == MapObjectType.Geometry.AREA && labelUntouched && !this.values.hasPath()) {
-               this.values.x = shape.x;
-               this.values.z = shape.z;
-               this.xText = blockText(shape.x);
-               this.zText = blockText(shape.z);
-               if (this.xBox != null) {
-                  this.xBox.setValue(this.xText);
-                  this.zBox.setValue(this.zText);
-               }
-            }
-            if (showMargin) {
-               this.hint = Component.translatable("screen.voxymapaddon.object.wand.margin", (wand.marginBlocks() > 0 ? "+" : "") + wand.marginBlocks());
-            }
-         }
-         if (this.undoButton != null) {
-            this.undoButton.active = wand.canUndo();
-         }
-      }));
+   @Override
+   public boolean editingShape() {
+      return this.editor != null;
+   }
+
+   @Override
+   public boolean mapPress(double x, double y, int button, boolean shift, boolean ctrl) {
+      return this.editor != null && this.editor.press(x, y, button, shift, ctrl);
+   }
+
+   @Override
+   public void mapDrag(double x, double y) {
+      if (this.editor != null) {
+         this.editor.drag(x, y);
+      }
+   }
+
+   @Override
+   public void mapRelease(double x, double y) {
+      if (this.editor != null) {
+         this.editor.release(x, y);
+      }
+   }
+
+   @Override
+   public boolean editorKey(int keyCode, boolean ctrl, boolean shift) {
+      return this.editor != null && this.editor.key(keyCode, ctrl, shift);
+   }
+
+   @Override
+   public void extractMap(GuiGraphicsExtractor graphics) {
+      if (this.editor != null) {
+         this.editor.extractMap(graphics);
+      }
    }
 
    /** A made-up name (name-engine, US towns), not one already used in this world. */
@@ -453,13 +572,12 @@ public final class ObjectForm implements MapForm {
       this.pointButtons[3].active = this.values.labelA != null || this.values.labelB != null;
       // placing a label point: the panel steps aside so the whole map can be clicked
       for (AbstractWidget widget : this.widgets) {
-         widget.setVisible(this.pick == PICK_OBJECT);
+         widget.setVisible(this.pick == PICK_OBJECT && this.editor == null);
       }
       this.hint = Component.translatable(switch (this.pick) {
          case 1 -> "screen.voxymapaddon.object.pick.a";
          case 2 -> "screen.voxymapaddon.object.pick.b";
          case 3 -> "screen.voxymapaddon.object.pick.c";
-         case PICK_WAND -> "screen.voxymapaddon.object.wand.pick";
          default -> "screen.voxymapaddon.object.hint";
       });
    }
@@ -481,12 +599,19 @@ public final class ObjectForm implements MapForm {
 
    @Override
    public boolean contains(double x, double y) {
+      if (this.editor != null) {
+         return false;
+      }
       return this.pick == PICK_OBJECT && x >= this.panelX && x < this.panelX + this.panelW && y >= this.panelY && y < this.panelY + this.panelH
          || this.typeBox != null && (this.typeBox.listContains(x, y) || this.sizeBox.listContains(x, y) || this.parentBox.listContains(x, y));
    }
 
    @Override
    public boolean escape() {
+      if (this.editor != null) {
+         this.editor.cancel();
+         return true;
+      }
       boolean any = false;
       for (Dropdown<?> box : this.dropdowns()) {
          if (box != null && box.isOpen()) {
@@ -512,6 +637,9 @@ public final class ObjectForm implements MapForm {
 
    @Override
    public void moveTo(double x, double y, double z) {
+      if (this.editor != null) {
+         return;
+      }
       this.error = null;
       double[] point = {x, y, z};
       switch (this.pick) {
@@ -527,13 +655,9 @@ public final class ObjectForm implements MapForm {
             this.values.labelC = point;
             this.pick = PICK_OBJECT;
          }
-         case PICK_WAND -> {
-            dev.aell.voxymapaddon.client.objects.FeatureTracer.Wand wand = this.wand();
-            if (wand != null) {
-               this.track(wand.click(x, z, this.clickRemoves ? 2 : 1), false);
-            }
-         }
          default -> {
+            // put by hand: no longer follows the shape
+            this.labelAuto = false;
             this.values.x = x;
             this.values.y = y;
             this.values.z = z;
@@ -567,6 +691,10 @@ public final class ObjectForm implements MapForm {
 
    @Override
    public void submit() {
+      if (this.editor != null) {
+         this.editor.done();
+         return;
+      }
       this.keepValues();
       String name = this.values.name == null ? "" : this.values.name.trim();
       if (name.isEmpty()) {
@@ -601,13 +729,16 @@ public final class ObjectForm implements MapForm {
    @Override
    public void extractPanel(GuiGraphicsExtractor graphics, Font font) {
       UiStyle style = UiStyles.current();
+      if (this.editor != null) {
+         this.editor.extractToolbar(graphics, font, this.screenWidth);
+         return;
+      }
       if (this.pick != PICK_OBJECT) {
          // just the instruction, in a strip at the top
          Component text = Component.translatable(switch (this.pick) {
             case 1 -> "screen.voxymapaddon.object.pick.a";
             case 2 -> "screen.voxymapaddon.object.pick.b";
-            case PICK_WAND -> "screen.voxymapaddon.object.wand.pick";
-            default -> "screen.voxymapaddon.object.pick.c";
+               default -> "screen.voxymapaddon.object.pick.c";
          }).append(" ").append(Component.translatable("screen.voxymapaddon.object.pick.esc"));
          int w = font.width(text) + 16;
          int x = this.panelX + (this.panelW - w) / 2;
@@ -646,11 +777,14 @@ public final class ObjectForm implements MapForm {
    public void mouse(int x, int y) {
       this.mouseX = x;
       this.mouseY = y;
+      if (this.editor != null) {
+         this.editor.mouse(x, y);
+      }
    }
 
    @Override
    public void extractOverlay(GuiGraphicsExtractor graphics, Font font) {
-      if (this.pick != PICK_OBJECT) {
+      if (this.pick != PICK_OBJECT || this.editor != null) {
          return;
       }
       Component message = this.error != null ? this.error : this.hint;
@@ -741,5 +875,9 @@ public final class ObjectForm implements MapForm {
       void deleted(MapObject object);
 
       void cancelled();
+
+      /** The form's rows changed: lay it out again. */
+      default void relayout() {
+      }
    }
 }

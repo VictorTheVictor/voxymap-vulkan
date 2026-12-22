@@ -323,7 +323,9 @@ final class Raster {
       double worst = epsilon;
       for (int i = a + 1; i < b; i++) {
          double[] p = points.get(i);
-         double d = len < 1.0E-9 ? Math.hypot(p[0] - pa[0], p[1] - pa[1]) : Math.abs(dx * (pa[1] - p[1]) - dz * (pa[0] - p[0])) / len;
+         // to the segment, not the line through it: a drawn loop ends next to where it began, and its far side must
+         // still count as far
+         double d = ShapeOps.segmentDistance(p[0], p[1], pa[0], pa[1], pb[0], pb[1]);
          if (d > worst) {
             worst = d;
             best = i;

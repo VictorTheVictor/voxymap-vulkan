@@ -390,7 +390,8 @@ final class MapObjectLayer {
     */
    private Hit drawShape(GuiGraphicsExtractor g, Font font, Projector projector, MapObject object, boolean editing, boolean selected,
       boolean hovered, List<float[]> claimed, int width, int height) {
-      float[] at = projector.project(object.x, object.y, object.z);
+      // the name sits on the ground where it is, like the outline
+      float[] at = projector.project(object.x, groundY(object.x, object.z, object.y, water(object)), object.z);
       if (at == null) {
          return null;
       }
@@ -403,7 +404,7 @@ final class MapObjectLayer {
       if (object.shape() == MapObjectType.Geometry.AREA) {
          List<float[]> rings = new ArrayList<>();
          for (List<double[]> ring : object.rings) {
-            float[] projected = project(projector, ring, object.y);
+            float[] projected = project(projector, ring, object.y, water(object));
             if (projected != null) {
                rings.add(projected);
             }
@@ -428,7 +429,7 @@ final class MapObjectLayer {
          return new Hit(object, label == null ? -1.0E9F : at[0], label == null ? -1.0E9F : at[1], box[0], box[1], box[2], box[3], null, rings);
       }
 
-      float[] line = project(projector, object.line, object.y);
+      float[] line = project(projector, object.line, object.y, water(object));
       if (line == null) {
          return null;
       }
@@ -437,7 +438,7 @@ final class MapObjectLayer {
          // the river's water, as traced
          List<float[]> water = new ArrayList<>();
          for (List<double[]> ring : object.rings) {
-            float[] projected = project(projector, ring, object.y);
+            float[] projected = project(projector, ring, object.y, water(object));
             if (projected != null) {
                water.add(projected);
             }
@@ -544,12 +545,15 @@ final class MapObjectLayer {
       }
    }
 
-   /** Screen points of a world polyline at height y; null if any point is behind the camera. */
-   private static float[] project(Projector projector, List<double[]> points, double y) {
+   /**
+    * Screen points of a world polyline lying on the ground (on the water for lakes and rivers), so a tilted view sees
+    * the outline on the hills it goes over; null if any point is behind the camera. Heights not yet looked up use y.
+    */
+   static float[] project(Projector projector, List<double[]> points, double y, boolean water) {
       float[] out = new float[points.size() * 2];
       for (int i = 0; i < points.size(); i++) {
          double[] p = points.get(i);
-         float[] s = projector.project(p[0], y, p[1]);
+         float[] s = projector.project(p[0], groundY(p[0], p[1], y, water), p[1]);
          if (s == null) {
             return null;
          }
@@ -557,6 +561,20 @@ final class MapObjectLayer {
          out[i * 2 + 1] = s[1];
       }
       return out;
+   }
+
+   /** Terrain height at (x, z): the water's surface over a lake or river; {@code fallback} until it is known. */
+   static double groundY(double x, double z, double fallback, boolean water) {
+      int h = dev.aell.voxymapaddon.client.objects.HeightCache.height(x, z);
+      if (h == Integer.MIN_VALUE) {
+         return fallback;
+      }
+      return water ? Math.max(h, 63) : h;
+   }
+
+   static boolean water(MapObject object) {
+      MapObjectType kind = object.kind();
+      return kind == MapObjectType.WATER || kind == MapObjectType.RIVER;
    }
 
    private static float[] box(List<float[]> polys) {
@@ -626,7 +644,7 @@ final class MapObjectLayer {
    }
 
    /** Stroke of a screen polyline as rotated quads. */
-   private static void polyline(GuiGraphicsExtractor g, float[] points, boolean closed, float w, int color) {
+   static void polyline(GuiGraphicsExtractor g, float[] points, boolean closed, float w, int color) {
       int n = points.length / 2;
       int segments = closed ? n : n - 1;
       for (int i = 0; i < segments; i++) {

@@ -49,7 +49,32 @@ interface MapForm {
       return false;
    }
 
-   /** Modifier keys held for the map click that follows. */
-   default void clickModifiers(boolean shift, boolean removes) {
+   /** How the form's shape editor reaches the map. */
+   default void setMap(ShapeEditor.MapAccess map) {
+   }
+
+   /** The shape editor is open: map presses, drags, keys go to it first. */
+   default boolean editingShape() {
+      return false;
+   }
+
+   /** A press on the map while editing; true when the editor takes it (and its drag). */
+   default boolean mapPress(double x, double y, int button, boolean shift, boolean ctrl) {
+      return false;
+   }
+
+   default void mapDrag(double x, double y) {
+   }
+
+   /** Every left release while editing, taken or not (a wand click waits for it). */
+   default void mapRelease(double x, double y) {
+   }
+
+   default boolean editorKey(int keyCode, boolean ctrl, boolean shift) {
+      return false;
+   }
+
+   /** Drawn over the map objects: the editor's corners and pencil stroke. */
+   default void extractMap(GuiGraphicsExtractor graphics) {
    }
 }

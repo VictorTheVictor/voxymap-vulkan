@@ -81,7 +81,7 @@ public final class MapObject {
       }
    }
 
-   private static java.util.List<double[]> copyPoints(java.util.List<double[]> points) {
+   public static java.util.List<double[]> copyPoints(java.util.List<double[]> points) {
       if (points == null) {
          return null;
       }
@@ -92,7 +92,7 @@ public final class MapObject {
       return out;
    }
 
-   private static java.util.List<java.util.List<double[]>> copyRings(java.util.List<java.util.List<double[]>> rings) {
+   public static java.util.List<java.util.List<double[]>> copyRings(java.util.List<java.util.List<double[]>> rings) {
       if (rings == null) {
          return null;
       }
