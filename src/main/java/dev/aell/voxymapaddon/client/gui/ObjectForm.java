@@ -35,6 +35,12 @@ public final class ObjectForm implements MapForm {
    private static final float SCALE_MAX = 3.0F;
    /** Map clicks move the object. */
    private static final int PICK_OBJECT = 0;
+   /** Map clicks add terrain with the magic wand (Ctrl+click takes it away). */
+   private static final int PICK_WAND = 4;
+   /** Shape editing for areas and rivers: made on first use, from the traced selection or the saved outline. */
+   private dev.aell.voxymapaddon.client.objects.FeatureTracer.Wand wand;
+   private boolean clickRemoves;
+   private Button undoButton;
    private final String worldId;
    private final MapObject existing;
    private final MapObject values;
@@ -102,10 +108,20 @@ public final class ObjectForm implements MapForm {
 
    /** A new object from a traced shape (river, sea, peak, wand region), with a name to suit it. */
    public static ObjectForm create(String worldId, MapObject template, ObjectForm.Listener listener) {
+      return create(worldId, template, null, listener);
+   }
+
+   /** As above, keeping the magic wand the shape was selected with, so it can be added to and undone. */
+   public static ObjectForm create(String worldId, MapObject template, dev.aell.voxymapaddon.client.objects.FeatureTracer.Wand wand,
+      ObjectForm.Listener listener) {
       MapObject values = template.copy();
       values.worldId = worldId;
       values.name = "";
       ObjectForm form = new ObjectForm(worldId, null, values, listener);
+      form.wand = wand;
+      if (wand != null) {
+         wand.keep();
+      }
       form.rollName();
       return form;
    }
@@ -204,12 +220,33 @@ public final class ObjectForm implements MapForm {
       this.zBox = this.add(coordinateBox(font, left + (coordW + 4) * 2, y + 10, inner - (coordW + 4) * 2, "z", this.zText));
       y += 34;
 
-      int dotW = 84;
-      this.add(new ScaleSlider(left, y, inner - dotW - 6, 20));
-      this.add(Button.builder(this.dotLabel(), pressed -> {
-         this.values.hideDot = !this.values.hideDot;
-         pressed.setMessage(this.dotLabel());
-      }).bounds(left + inner - dotW, y, dotW, 20).tooltip(Tooltip.create(Component.translatable("screen.voxymapaddon.object.dot.tooltip"))).build());
+      if (this.shapeEditable()) {
+         // a lake, sea, region or river: its shape can be added to with the wand, undone, widened or trimmed
+         int bw = Math.max(44, (int)(inner * 0.62F - 12) / 4);
+         int sliderW = inner - 4 * bw - 16;
+         this.add(new ScaleSlider(left, y, sliderW, 20));
+         int bx = left + sliderW + 4;
+         String[] keys = {"add", "undo", "shrink", "grow"};
+         for (int i = 0; i < 4; i++) {
+            int index = i;
+            Button button = this.add(Button.builder(Component.translatable("screen.voxymapaddon.object.wand." + keys[i]), pressed -> this.shapeAction(index))
+               .bounds(bx, y, i == 3 ? left + inner - bx : bw, 20)
+               .tooltip(Tooltip.create(Component.translatable("screen.voxymapaddon.object.wand." + keys[i] + ".tooltip")))
+               .build());
+            if (i == 1) {
+               this.undoButton = button;
+               button.active = this.wand != null && this.wand.canUndo();
+            }
+            bx += bw + 4;
+         }
+      } else {
+         int dotW = 84;
+         this.add(new ScaleSlider(left, y, inner - dotW - 6, 20));
+         this.add(Button.builder(this.dotLabel(), pressed -> {
+            this.values.hideDot = !this.values.hideDot;
+            pressed.setMessage(this.dotLabel());
+         }).bounds(left + inner - dotW, y, dotW, 20).tooltip(Tooltip.create(Component.translatable("screen.voxymapaddon.object.dot.tooltip"))).build());
+      }
       y += 24;
 
       int pointW = (inner - 3 * 4) / 4;
@@ -240,6 +277,91 @@ public final class ObjectForm implements MapForm {
       }
       this.add(Button.builder(Component.translatable("gui.cancel"), pressed -> this.listener.cancelled()).bounds(bx, y, left + inner - bx, 20).build());
       return List.copyOf(this.widgets);
+   }
+
+   private boolean shapeEditable() {
+      return this.values.rings != null && !this.values.rings.isEmpty();
+   }
+
+   /** 0 wand, 1 undo, 2 shrink, 3 grow. */
+   private void shapeAction(int index) {
+      this.error = null;
+      if (index == 0) {
+         this.pick = this.pick == PICK_WAND ? PICK_OBJECT : PICK_WAND;
+         this.refreshPointButtons();
+         return;
+      }
+      dev.aell.voxymapaddon.client.objects.FeatureTracer.Wand wand = this.wand();
+      if (wand == null) {
+         return;
+      }
+      this.track(index == 1 ? wand.undo() : wand.grow(index == 3 ? 1 : -1), index != 1);
+   }
+
+   /** Up and Down widen or trim the shape, as the Grow and Shrink buttons do. */
+   @Override
+   public boolean arrowKey(int delta) {
+      for (Dropdown<?> box : this.dropdowns()) {
+         if (box != null && box.isOpen()) {
+            return false;
+         }
+      }
+      if (!this.shapeEditable()) {
+         return false;
+      }
+      this.shapeAction(delta > 0 ? 3 : 2);
+      return true;
+   }
+
+   @Override
+   public void clickModifiers(boolean shift, boolean removes) {
+      this.clickRemoves = removes;
+   }
+
+   private dev.aell.voxymapaddon.client.objects.FeatureTracer.Wand wand() {
+      if (this.wand == null && this.shapeEditable()) {
+         dev.aell.voxymapaddon.client.objects.FeatureTracer.Sampler sampler = dev.aell.voxymapaddon.client.objects.FeatureTracer.sampler();
+         if (sampler != null) {
+            this.wand = new dev.aell.voxymapaddon.client.objects.FeatureTracer.Wand(sampler, this.values.rings);
+         }
+      }
+      return this.wand;
+   }
+
+   /** Takes a wand result into the form when it is ready: the new outline, and the name's spot if it was not moved. */
+   private void track(java.util.concurrent.CompletableFuture<dev.aell.voxymapaddon.client.objects.FeatureTracer.Result> future, boolean showMargin) {
+      dev.aell.voxymapaddon.client.objects.FeatureTracer.Wand wand = this.wand;
+      future.whenComplete((result, failure) -> net.minecraft.client.Minecraft.getInstance().execute(() -> {
+         if (wand != this.wand) {
+            return;
+         }
+         if (result == null) {
+            this.error = Component.translatable("screen.voxymapaddon.feature.failed");
+         } else if (result.template() == null) {
+            this.error = Component.translatable(result.error());
+         } else {
+            MapObject shape = result.template();
+            this.keepValues();
+            boolean labelUntouched = this.xText.equals(blockText(this.values.x)) && this.zText.equals(blockText(this.values.z));
+            this.values.rings = shape.rings;
+            if (this.values.shape() == MapObjectType.Geometry.AREA && labelUntouched && !this.values.hasPath()) {
+               this.values.x = shape.x;
+               this.values.z = shape.z;
+               this.xText = blockText(shape.x);
+               this.zText = blockText(shape.z);
+               if (this.xBox != null) {
+                  this.xBox.setValue(this.xText);
+                  this.zBox.setValue(this.zText);
+               }
+            }
+            if (showMargin) {
+               this.hint = Component.translatable("screen.voxymapaddon.object.wand.margin", (wand.marginBlocks() > 0 ? "+" : "") + wand.marginBlocks());
+            }
+         }
+         if (this.undoButton != null) {
+            this.undoButton.active = wand.canUndo();
+         }
+      }));
    }
 
    /** A made-up name (name-engine, US towns), not one already used in this world. */
@@ -337,6 +459,7 @@ public final class ObjectForm implements MapForm {
          case 1 -> "screen.voxymapaddon.object.pick.a";
          case 2 -> "screen.voxymapaddon.object.pick.b";
          case 3 -> "screen.voxymapaddon.object.pick.c";
+         case PICK_WAND -> "screen.voxymapaddon.object.wand.pick";
          default -> "screen.voxymapaddon.object.hint";
       });
    }
@@ -403,6 +526,12 @@ public final class ObjectForm implements MapForm {
          case 3 -> {
             this.values.labelC = point;
             this.pick = PICK_OBJECT;
+         }
+         case PICK_WAND -> {
+            dev.aell.voxymapaddon.client.objects.FeatureTracer.Wand wand = this.wand();
+            if (wand != null) {
+               this.track(wand.click(x, z, this.clickRemoves ? 2 : 1), false);
+            }
          }
          default -> {
             this.values.x = x;
@@ -477,6 +606,7 @@ public final class ObjectForm implements MapForm {
          Component text = Component.translatable(switch (this.pick) {
             case 1 -> "screen.voxymapaddon.object.pick.a";
             case 2 -> "screen.voxymapaddon.object.pick.b";
+            case PICK_WAND -> "screen.voxymapaddon.object.wand.pick";
             default -> "screen.voxymapaddon.object.pick.c";
          }).append(" ").append(Component.translatable("screen.voxymapaddon.object.pick.esc"));
          int w = font.width(text) + 16;

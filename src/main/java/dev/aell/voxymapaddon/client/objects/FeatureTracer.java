@@ -988,13 +988,63 @@ public final class FeatureTracer {
     * same biome (any ocean counts as the same, any river too), and adds it to the selection or takes it away.
     */
    public static final class Wand {
-      private final Field field;
-      private final BitSet selection;
+      private static final int HISTORY = 40;
+      private final Sampler sampler;
+      private Field field;
+      private BitSet selection;
+      private List<List<double[]>> startRings;
+      private final Deque<BitSet> history = new ArrayDeque<>();
       private Holder<Biome> biome;
+      /** Margin in steps of about 8 blocks: positive grows the shape, negative trims it. */
+      private volatile int grow;
+      /** Clicks below this many in the history are not undone (the shape a form started with). */
+      private volatile int floor;
 
       public Wand(Sampler sampler, double x, double z) {
+         this.sampler = sampler;
          this.field = new Field(sampler, x, z, WAND_STEP, WAND_RADIUS);
          this.selection = new BitSet(this.field.size * this.field.size);
+      }
+
+      /** A wand that starts from a shape already drawn (its rings), to add to, trim or widen. */
+      public Wand(Sampler sampler, List<List<double[]>> rings) {
+         this.sampler = sampler;
+         this.startRings = rings;
+      }
+
+      /** Builds the grid from the starting shape, on the tracer thread. */
+      private void prepare() {
+         if (this.field != null) {
+            return;
+         }
+         double[] b = {Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
+         for (List<double[]> ring : this.startRings) {
+            for (double[] p : ring) {
+               b[0] = Math.min(b[0], p[0]);
+               b[1] = Math.min(b[1], p[1]);
+               b[2] = Math.max(b[2], p[0]);
+               b[3] = Math.max(b[3], p[1]);
+            }
+         }
+         double half = Math.max(b[2] - b[0], b[3] - b[1]) / 2.0;
+         // fine enough for the shape, with room around it to add more
+         int step = 4;
+         while (half / step + 128 > 512 && step < 64) {
+            step *= 2;
+         }
+         int radius = Math.min(512, (int)Math.ceil(half / step) + 128);
+         this.field = new Field(this.sampler, (b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0, step, radius);
+         this.selection = Raster.fill(this.startRings, this.field.ox, this.field.oz, step, this.field.size);
+      }
+
+      /** The margin now, in blocks. */
+      public int marginBlocks() {
+         int step = this.field == null ? WAND_STEP : this.field.step;
+         return this.grow * this.cellsPerStep(step) * step;
+      }
+
+      private int cellsPerStep(int step) {
+         return Math.max(1, Math.round(8.0F / step));
       }
 
       /**
@@ -1003,6 +1053,7 @@ public final class FeatureTracer {
        */
       public CompletableFuture<Result> click(double x, double z, int mode) {
          return CompletableFuture.supplyAsync(() -> {
+            this.prepare();
             int cell = this.field.cell(x, z);
             if (cell < 0) {
                return Result.fail("screen.voxymapaddon.wand.too_far");
@@ -1014,6 +1065,10 @@ public final class FeatureTracer {
             int category = category(at);
             IntPredicate same = category == LAND ? i -> at.equals(this.field.biome(i)) : i -> this.field.category(i) == category;
             BitSet patch = Raster.flood(this.field.size, cell, same, WAND_CAP);
+            this.history.push((BitSet)this.selection.clone());
+            while (this.history.size() > HISTORY) {
+               this.history.removeLast();
+            }
             if (mode == 0) {
                this.selection.clear();
             }
@@ -1029,12 +1084,73 @@ public final class FeatureTracer {
          }, EXEC);
       }
 
+      /** Takes back the last click. */
+      public CompletableFuture<Result> undo() {
+         return CompletableFuture.supplyAsync(() -> {
+            this.prepare();
+            if (this.history.size() <= this.floor) {
+               return Result.fail("screen.voxymapaddon.object.wand.nothing");
+            }
+            this.selection = this.history.pop();
+            return this.result();
+         }, EXEC);
+      }
+
+      public boolean canUndo() {
+         return this.history.size() > this.floor;
+      }
+
+      /** What is selected now stays: Undo goes back no further. */
+      public void keep() {
+         CompletableFuture.runAsync(() -> this.floor = this.history.size(), EXEC).join();
+      }
+
+      /** Widens (positive) or trims (negative) the margin around the shape by one step. */
+      public CompletableFuture<Result> grow(int delta) {
+         this.grow = Math.clamp(this.grow + delta, -16, 48);
+         return CompletableFuture.supplyAsync(() -> {
+            this.prepare();
+            return this.result();
+         }, EXEC);
+      }
+
+      /** The selection with its margin. */
+      private BitSet shaped() {
+         int cells = this.grow * this.cellsPerStep(this.field.step);
+         if (cells == 0) {
+            return this.selection;
+         }
+         int size = this.field.size;
+         if (cells > 0) {
+            BitSet outside = new BitSet(size * size);
+            outside.set(0, size * size);
+            outside.andNot(this.selection);
+            float[] d = Raster.distance(size, outside);
+            BitSet out = (BitSet)this.selection.clone();
+            for (int i = outside.nextSetBit(0); i >= 0; i = outside.nextSetBit(i + 1)) {
+               if (d[i] <= cells) {
+                  out.set(i);
+               }
+            }
+            return out;
+         }
+         float[] d = Raster.distance(size, this.selection);
+         BitSet out = new BitSet(size * size);
+         for (int i = this.selection.nextSetBit(0); i >= 0; i = this.selection.nextSetBit(i + 1)) {
+            if (d[i] > -cells) {
+               out.set(i);
+            }
+         }
+         return out;
+      }
+
       private Result result() {
-         if (this.selection.isEmpty()) {
+         BitSet shape = this.shaped();
+         if (shape.isEmpty()) {
             return Result.fail("screen.voxymapaddon.wand.empty");
          }
          int category = category(this.biome);
-         return new Result(area(this.field, this.selection, category == OCEAN || category == RIVER, this.biome), null, null);
+         return new Result(area(this.field, shape, category == OCEAN || category == RIVER, this.biome), null, null);
       }
    }
 }

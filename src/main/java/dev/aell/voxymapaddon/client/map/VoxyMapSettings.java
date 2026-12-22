@@ -114,6 +114,7 @@ public final class VoxyMapSettings {
    private static boolean mapLighting = true;
    private static boolean footstepsEnabled = true;
    private static boolean detectVillages = true;
+   private static boolean objectOverlay = false;
    private static VoxyMapSettings.FootstepFadeSpeed footstepFadeSpeed = VoxyMapSettings.FootstepFadeSpeed.NORMAL;
    private static boolean hoveredBiomeShown = true;
    private static boolean mapCoordinatesShown = true;
@@ -368,6 +369,7 @@ public final class VoxyMapSettings {
          mapLighting = readBoolean(properties.getProperty("mapLighting"), mapLighting);
          footstepsEnabled = readBoolean(properties.getProperty("footstepsEnabled"), footstepsEnabled);
          detectVillages = readBoolean(properties.getProperty("detectVillages"), detectVillages);
+         objectOverlay = readBoolean(properties.getProperty("objectOverlay"), objectOverlay);
          footstepFadeSpeed = parseEnum(VoxyMapSettings.FootstepFadeSpeed.class, properties.getProperty("footstepFadeSpeed"), VoxyMapSettings.FootstepFadeSpeed.NORMAL);
          hoveredBiomeShown = readBoolean(properties.getProperty("hoveredBiomeShown"), hoveredBiomeShown);
          mapCoordinatesShown = readBoolean(properties.getProperty("mapCoordinatesShown"), mapCoordinatesShown);
@@ -463,6 +465,7 @@ public final class VoxyMapSettings {
       properties.setProperty("mapLighting", Boolean.toString(mapLighting));
       properties.setProperty("footstepsEnabled", Boolean.toString(footstepsEnabled));
       properties.setProperty("detectVillages", Boolean.toString(detectVillages));
+      properties.setProperty("objectOverlay", Boolean.toString(objectOverlay));
       properties.setProperty("footstepFadeSpeed", footstepFadeSpeed.name().toLowerCase(Locale.ROOT));
       properties.setProperty("hoveredBiomeShown", Boolean.toString(hoveredBiomeShown));
       properties.setProperty("mapCoordinatesShown", Boolean.toString(mapCoordinatesShown));
@@ -2094,6 +2097,18 @@ public final class VoxyMapSettings {
    public static void toggleDetectVillages() {
       load();
       detectVillages = !detectVillages;
+      save();
+   }
+
+   /** The traced shape of a picked or hovered river (its band of water) drawn over the map. Off: just the name. */
+   public static boolean objectOverlay() {
+      load();
+      return objectOverlay;
+   }
+
+   public static void toggleObjectOverlay() {
+      load();
+      objectOverlay = !objectOverlay;
       save();
    }
 

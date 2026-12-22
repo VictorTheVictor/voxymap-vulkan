@@ -353,4 +353,36 @@ final class Raster {
       }
       return cur;
    }
+
+   /** Cells whose centres fall inside the rings (even-odd), on a grid starting at (ox, oz) with this step. */
+   static BitSet fill(List<List<double[]>> rings, int ox, int oz, int step, int size) {
+      BitSet out = new BitSet(size * size);
+      double[] xs = new double[64];
+      for (int gz = 0; gz < size; gz++) {
+         double z = oz + gz * (double)step + step / 2.0;
+         int count = 0;
+         for (List<double[]> ring : rings) {
+            int n = ring.size();
+            for (int i = 0, j = n - 1; i < n; j = i++) {
+               double[] a = ring.get(i);
+               double[] b = ring.get(j);
+               if ((a[1] > z) != (b[1] > z)) {
+                  if (count == xs.length) {
+                     xs = java.util.Arrays.copyOf(xs, count * 2);
+                  }
+                  xs[count++] = a[0] + (z - a[1]) * (b[0] - a[0]) / (b[1] - a[1]);
+               }
+            }
+         }
+         java.util.Arrays.sort(xs, 0, count);
+         for (int k = 0; k + 1 < count; k += 2) {
+            int from = Math.max(0, (int)Math.ceil((xs[k] - ox) / step - 0.5));
+            int to = Math.min(size - 1, (int)Math.floor((xs[k + 1] - ox) / step - 0.5));
+            if (to >= from) {
+               out.set(gz * size + from, gz * size + to + 1);
+            }
+         }
+      }
+      return out;
+   }
 }

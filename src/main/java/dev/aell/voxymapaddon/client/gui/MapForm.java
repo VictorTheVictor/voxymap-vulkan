@@ -43,4 +43,13 @@ interface MapForm {
    default boolean escape() {
       return false;
    }
+
+   /** Up (+1) or Down (-1) while the form is open; true when the form used it. */
+   default boolean arrowKey(int delta) {
+      return false;
+   }
+
+   /** Modifier keys held for the map click that follows. */
+   default void clickModifiers(boolean shift, boolean removes) {
+   }
 }

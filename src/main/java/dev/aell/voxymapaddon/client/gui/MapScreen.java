@@ -3585,7 +3585,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          }
 
          for (dev.aell.voxymapaddon.client.objects.MapObject place : dev.aell.voxymapaddon.client.objects.MapObjectStore.forWorld(worldId)) {
-            out.add(new WaypointPanel.Entry(WaypointPanel.Kind.PLACE, "place:" + place.id, place.name, place.x, place.z, place.objectSize().color, -1.0, 0,
+            out.add(new WaypointPanel.Entry(place.auto ? WaypointPanel.Kind.GENERATED : WaypointPanel.Kind.PLACE, "place:" + place.id, place.name, place.x, place.z, place.objectSize().color, -1.0, 0,
                false, false, place.id, null, null));
          }
 
@@ -4467,8 +4467,13 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       if (current == null || this.wandBusy) {
          return;
       }
+      this.wandRun(current.click(x, z, mode), false);
+   }
+
+   private void wandRun(java.util.concurrent.CompletableFuture<dev.aell.voxymapaddon.client.objects.FeatureTracer.Result> future, boolean margin) {
+      dev.aell.voxymapaddon.client.objects.FeatureTracer.Wand current = this.wand;
       this.wandBusy = true;
-      current.click(x, z, mode).whenComplete((result, error) -> this.minecraft.execute(() -> {
+      future.whenComplete((result, error) -> this.minecraft.execute(() -> {
          if (this.wand != current) {
             return;
          }
@@ -4477,6 +4482,10 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
             this.showTransientMessage(Component.translatable("screen.voxymapaddon.feature.failed"));
          } else if (result.template() != null) {
             this.wandShape = result.template();
+            if (margin) {
+               int blocks = current.marginBlocks();
+               this.showTransientMessage(Component.translatable("screen.voxymapaddon.object.wand.margin", (blocks > 0 ? "+" : "") + blocks));
+            }
          } else {
             if ("screen.voxymapaddon.wand.empty".equals(result.error())) {
                this.wandShape = null;
@@ -4490,8 +4499,10 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
       String worldId = this.currentVoxyWorldId();
       if (this.wandShape != null && worldId != null && !this.wandBusy) {
          dev.aell.voxymapaddon.client.objects.MapObject shape = this.wandShape;
+         dev.aell.voxymapaddon.client.objects.FeatureTracer.Wand kept = this.wand;
          this.cancelWand();
-         this.openWaypointForm(ObjectForm.create(worldId, shape, this.objectFormListener()));
+         // the form keeps the wand: more can be added, undone, widened
+         this.openWaypointForm(ObjectForm.create(worldId, shape, kept, this.objectFormListener()));
       }
    }
 
@@ -6077,6 +6088,7 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          this.setFocused(null);
          if (event.button() == 1) {
             this.pinPressPending = true;
+            this.waypointForm.clickModifiers(event.hasShiftDown(), event.hasControlDown() || event.hasAltDown());
             this.pinPressX = event.x();
             this.pinPressY = event.y();
             this.dragging = true;
@@ -6331,9 +6343,12 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          return true;
       } else if (this.contextMenu.keyPressed(keyCode)) {
          return true;
-      } else if (this.wand != null && this.waypointForm == null && (keyCode == 41 || keyCode == 40 || keyCode == 88)) {
+      } else if (this.wand != null && this.waypointForm == null && (keyCode == 41 || keyCode == 40 || keyCode == 88 || keyCode == 82 || keyCode == 81)) {
          if (keyCode == 41) {
             this.cancelWand();
+         } else if (keyCode == 82 || keyCode == 81) {
+            // a margin around the selection, a step at a time
+            this.wandRun(this.wand.grow(keyCode == 82 ? 1 : -1), true);
          } else {
             this.confirmWand();
          }
@@ -6346,6 +6361,8 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          } else if ((keyCode == 40 || keyCode == 88) && !(this.getFocused() instanceof Button)) {
             ui().click();
             this.waypointForm.submit();
+         } else if ((keyCode == 82 || keyCode == 81) && this.waypointForm.arrowKey(keyCode == 82 ? 1 : -1)) {
+            // the form used it (widen or trim a shape)
          } else {
             super.keyPressed(event);
          }

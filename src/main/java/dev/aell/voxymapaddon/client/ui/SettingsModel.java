@@ -443,6 +443,7 @@ public final class SettingsModel {
          }
          case FOOTSTEPS -> s = toggle(entry, VoxyMapSettings::footstepsEnabled, VoxyMapSettings::toggleFootsteps);
          case DETECT_VILLAGES -> s = toggle(entry, VoxyMapSettings::detectVillages, VoxyMapSettings::toggleDetectVillages);
+         case OBJECT_OVERLAY -> s = toggle(entry, VoxyMapSettings::objectOverlay, VoxyMapSettings::toggleObjectOverlay);
          case FOOTSTEP_FADE -> {
             s = choice(
                entry,

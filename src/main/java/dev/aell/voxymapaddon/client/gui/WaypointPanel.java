@@ -37,7 +37,9 @@ public final class WaypointPanel {
       /** Разметка карты для мап-арта: группа из 4 угловых меток (ref — id группы). */
       MAP_MARK,
       /** A map object (settlement...); ref is its id. Places nest, shown as a tree under the Places chip. */
-      PLACE
+      PLACE,
+      /** A place the mod found and named itself (villages so far); kept apart from the player's own places. */
+      GENERATED
    }
 
    /** Объект списка. ref — идентификатор размещения схемы, uuid — у игрока, waypoint — у метки; order — место в списке меток. */
@@ -127,6 +129,7 @@ public final class WaypointPanel {
       ALL("all", null),
       WAYPOINTS("waypoints", Kind.WAYPOINT),
       PLACES("places", Kind.PLACE),
+      GENERATED("generated", Kind.GENERATED),
       PLAYERS("players", Kind.PLAYER),
       TERRITORIES("territories", Kind.TERRITORY),
       SCHEMATICS("schematics", Kind.SCHEMATIC),
@@ -333,7 +336,9 @@ public final class WaypointPanel {
       String query = this.searchQuery.trim().toLowerCase(Locale.ROOT);
       List<Entry> out = new ArrayList<>();
       for (Entry e : this.all) {
-         if ((this.filter.kind == null || e.kind() == this.filter.kind) && (query.isEmpty() || e.name().toLowerCase(Locale.ROOT).contains(query))) {
+         // generated places only under their own chip: dozens of villages would bury everything else in All
+         boolean shown = this.filter.kind == null ? e.kind() != Kind.GENERATED : e.kind() == this.filter.kind;
+         if (shown && (query.isEmpty() || e.name().toLowerCase(Locale.ROOT).contains(query))) {
             out.add(e);
          }
       }
@@ -371,7 +376,7 @@ public final class WaypointPanel {
 
    /** Places as a tree: under the Places chip, while not searching. */
    private boolean treeMode() {
-      return this.filter == Filter.PLACES && this.searchQuery.isBlank();
+      return (this.filter == Filter.PLACES || this.filter == Filter.GENERATED) && this.searchQuery.isBlank();
    }
 
    /** Parts right under their place (in the current order), indented; folded places hide their parts. */
@@ -507,7 +512,7 @@ public final class WaypointPanel {
             }
          }
          case MAP_MARK -> acts.add(new Act(Icons.CLOSE, null, t("screen.voxymapaddon.objects.delete"), false, true, () -> this.confirmId = e.id()));
-         case PLACE -> {
+         case PLACE, GENERATED -> {
             if (this.host.routeAvailable()) {
                acts.add(new Act(Icons.ROUTE, null, t("screen.voxymapaddon.waypoint.route"), false, false, () -> this.host.routeToPlace(e)));
             }
@@ -746,7 +751,7 @@ public final class WaypointPanel {
                   }
                   if (e.kind() == Kind.MAP_MARK) {
                      this.host.deleteMapMark(e.ref());
-                  } else if (e.kind() == Kind.PLACE) {
+                  } else if (e.kind() == Kind.PLACE || e.kind() == Kind.GENERATED) {
                      this.host.deletePlace(e.ref());
                   } else if (wp != null) {
                      this.host.deleteWaypoint(wp);
@@ -813,7 +818,7 @@ public final class WaypointPanel {
          st.text(g, font, ellipsize(font, e.name(), nameW), nameX, ry8, e.hidden() ? cFaint : cText, alpha);
          if (settled) {
             Runnable alt = e.kind() == Kind.WAYPOINT ? () -> this.host.editWaypoint(e.waypoint())
-               : e.kind() == Kind.PLACE ? () -> {
+               : e.kind() == Kind.PLACE || e.kind() == Kind.GENERATED ? () -> {
                   this.close();
                   this.host.editPlace(e.ref());
                } : null;

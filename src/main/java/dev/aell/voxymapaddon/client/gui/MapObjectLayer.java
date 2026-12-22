@@ -237,6 +237,14 @@ final class MapObjectLayer {
     * @return {x0, y0, x1, y1, flat ? 1 : 0, midX, midY}
     */
    private static float[] letters(GuiGraphicsExtractor g, Font font, String name, float scale, float[] path, int color) {
+      return letters(g, font, name, scale, path, color, false);
+   }
+
+   /**
+    * @param follow keep to the curve even where it is shorter than the name (running on past its ends), and keep the
+    *               letters at their own spacing, centred, rather than spread out to fill the path
+    */
+   private static float[] letters(GuiGraphicsExtractor g, Font font, String name, float scale, float[] path, int color, boolean follow) {
       int[] codepoints = name.codePoints().toArray();
       int n = codepoints.length;
       float[] widths = new float[n];
@@ -247,7 +255,7 @@ final class MapObjectLayer {
       }
       float[] lengths = lengths(path);
       float length = lengths[lengths.length - 1];
-      if (length < total) {
+      if (length < total && !follow) {
          // zoomed out until the path is shorter than the name: lay it flat at the middle instead of past the ends
          float[] mid = new float[4];
          at(path, lengths, length / 2.0F, mid);
@@ -260,7 +268,7 @@ final class MapObjectLayer {
          return new float[]{mid[0] - half, mid[1] - 5.0F * scale, mid[0] + half, mid[1] + 5.0F * scale, 1.0F, mid[0], mid[1]};
       }
       float spread = 0.0F;
-      if (n > 1 && length > total) {
+      if (n > 1 && length > total && !follow) {
          float average = total / n;
          spread = Math.min((length - total) / (n - 1), average * MAX_SPREAD);
       }
@@ -424,7 +432,8 @@ final class MapObjectLayer {
       if (line == null) {
          return null;
       }
-      if ((editing || selected) && object.rings != null) {
+      boolean overlay = editing || dev.aell.voxymapaddon.client.map.VoxyMapSettings.objectOverlay();
+      if ((editing || selected && overlay) && object.rings != null) {
          // the river's water, as traced
          List<float[]> water = new ArrayList<>();
          for (List<double[]> ring : object.rings) {
@@ -435,7 +444,7 @@ final class MapObjectLayer {
          }
          fillRings(g, water, Ui.withAlpha(color, 0.25F), height);
       }
-      if (outline) {
+      if (outline && overlay) {
          float w = (float)Math.max(1.0, object.width / bpp);
          polyline(g, line, false, w, Ui.withAlpha(color, editing || selected ? 0.75F : 0.5F));
       }
@@ -457,11 +466,12 @@ final class MapObjectLayer {
       return Math.min(in, out);
    }
 
-   /** The river's name along the river, once per stretch of screen, following its bends. */
+   /** The river's name along the river, once per stretch of screen, always following its bends. */
    private void lineLabels(GuiGraphicsExtractor g, Font font, MapObject object, float[] line, float alpha, int width, int height) {
       float scale = object.scale();
       float text = font.width(object.name) * scale;
-      float window = text * 1.25F + 6.0F;
+      // a window of river a bit longer than the name: smoothing it shortens it a little on tight bends
+      float window = text * 1.4F + 8.0F;
       float[] lengths = lengths(line);
       // stretch of the line that is on screen
       float first = -1.0F;
@@ -480,32 +490,25 @@ final class MapObjectLayer {
          return;
       }
       int color = Ui.withAlpha(0xFFFFFFFF, alpha);
-      if (last - first < window) {
-         // a short river: once along its whole length (flat at the middle if it is shorter than the name)
-         float[] path = line.clone();
-         if (path[path.length - 2] < path[0]) {
-            reverse(path);
-         }
-         letters(g, font, object.name, scale, path, color);
-         return;
-      }
-      float usable = last - first - window;
-      int count = Math.max(1, (int)(usable / Math.max(window * 3.0F, 260.0F)) + 1);
+      float usable = Math.max(0.0F, last - first - window);
+      int count = usable <= 0.0F ? 1 : Math.max(1, (int)(usable / Math.max(window * 3.0F, 260.0F)) + 1);
       float[] place = new float[4];
       for (int k = 0; k < count; k++) {
-         float centre = first + window / 2.0F + (count == 1 ? usable / 2.0F : usable * k / (count - 1));
-         int samples = Math.max(8, (int)(window / 2.0F));
+         float centre = usable <= 0.0F ? (first + last) / 2.0F
+            : first + window / 2.0F + (count == 1 ? usable / 2.0F : usable * k / (count - 1));
+         int samples = Math.max(12, (int)(window / 1.5F));
          float[] path = new float[(samples + 1) * 2];
          for (int i = 0; i <= samples; i++) {
+            // past the river's ends the curve runs on straight, so even a short creek gets its name along it
             at(line, lengths, centre - window / 2.0F + window * i / samples, place);
             path[i * 2] = place[0];
             path[i * 2 + 1] = place[1];
          }
-         smooth(path, Math.max(2, samples / 6));
+         smooth(path, Math.max(2, samples / 8));
          if (path[path.length - 2] < path[0]) {
             reverse(path);
          }
-         letters(g, font, object.name, scale, path, color);
+         letters(g, font, object.name, scale, path, color, true);
       }
    }
 
