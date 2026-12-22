@@ -4568,6 +4568,13 @@ public class MapScreen extends Screen implements dev.aell.voxymapaddon.client.ui
          public void relayout() {
             MapScreen.this.installWaypointForm();
          }
+
+         @Override
+         public void focusName() {
+            if (MapScreen.this.waypointForm != null && MapScreen.this.waypointForm.nameBox() != null) {
+               MapScreen.this.setFocused(MapScreen.this.waypointForm.nameBox());
+            }
+         }
       };
    }
 

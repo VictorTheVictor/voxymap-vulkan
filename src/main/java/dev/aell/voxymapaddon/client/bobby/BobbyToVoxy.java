@@ -150,7 +150,7 @@ public final class BobbyToVoxy {
          }
 
          if (next >= queue.size()) {
-            VoxyMapClient.LOGGER.info("[VoxyMap] Bobby cache imported into Voxy.");
+            VoxyMapClient.LOGGER.info("[VoxyMap] Saved regions imported into Voxy.");
             cleanStaging(mc.gameDirectory.toPath());
             queue = List.of();
             done = true;
@@ -184,8 +184,14 @@ public final class BobbyToVoxy {
          return;
       }
 
-      BobbySource source = BobbySource.locate(mc.gameDirectory.toPath(), WorldKey.of(mc, level));
-      if (!source.present()) {
+      WorldKey key = WorldKey.of(mc, level);
+      BobbySource source = BobbySource.locate(mc.gameDirectory.toPath(), key);
+      // Single player: the save's own regions too. Voxy only takes in chunks as the client loads them, so chunks
+      // saved earlier (explored long ago, or generated ahead by Chunky and the like) would stay missing until visited,
+      // and Voxy SeedGen would fill those places from the seed meanwhile. SeedGen skips chunks Voxy already has.
+      Path save = SaveRegions.regionDir(key);
+      BobbySource saved = save == null ? BobbySource.empty() : BobbySource.ofSave(save);
+      if (!source.present() && !saved.present()) {
          // своего кэша Bobby нет (новое измерение): фоновому доливу других измерений это не мешает
          sourceMissing = true;
          return;
@@ -194,8 +200,12 @@ public final class BobbyToVoxy {
       sourceMissing = false;
 
       source.rescan(0L);
-      extentRegions = extent(source);
-      List<BobbySource.RegionFile> pending = ImportLedger.pending(mc, WorldId.of(level), source.regions().values());
+      saved.rescan(0L);
+      // one file per region: the save holds the whole chunk, Bobby only what the client was sent
+      java.util.Map<Long, BobbySource.RegionFile> all = new java.util.HashMap<>(source.regions());
+      all.putAll(saved.regions());
+      extentRegions = extent(all.keySet());
+      List<BobbySource.RegionFile> pending = ImportLedger.pending(mc, WorldId.of(level), all.values());
       int playerRx = mc.player == null ? 0 : (int)Math.floor(mc.player.getX()) >> 9;
       int playerRz = mc.player == null ? 0 : (int)Math.floor(mc.player.getZ()) >> 9;
       pending.sort(Comparator.comparingInt(f -> distance(f, playerRx, playerRz)));
@@ -207,7 +217,8 @@ public final class BobbyToVoxy {
          return;
       }
 
-      VoxyMapClient.LOGGER.info("[VoxyMap] Importing Bobby regions into Voxy: {} regions in {} batches", total, queue.size());
+      VoxyMapClient.LOGGER.info("[VoxyMap] Importing saved regions into Voxy: {} regions in {} batches{}", total, queue.size(),
+         saved.present() ? " (from the save)" : " (from Bobby)");
    }
 
    static int distance(BobbySource.RegionFile file, int rx, int rz) {
@@ -228,14 +239,19 @@ public final class BobbyToVoxy {
 
    /** Размах области кэша в регионах (по большей из сторон охватывающего прямоугольника). */
    private static int extent(BobbySource source) {
+      return extent(source.regions().keySet());
+   }
+
+   /** Размах набора регионов (ключи BobbySource) в регионах; запоминает его границы. */
+   private static int extent(java.util.Collection<Long> keys) {
       int minX = Integer.MAX_VALUE;
       int maxX = Integer.MIN_VALUE;
       int minZ = Integer.MAX_VALUE;
       int maxZ = Integer.MIN_VALUE;
-      if (source.regions().isEmpty()) {
+      if (keys.isEmpty()) {
          return 0;
       }
-      for (long key : source.regions().keySet()) {
+      for (long key : keys) {
          int rx = BobbySource.keyX(key);
          int rz = BobbySource.keyZ(key);
          minX = Math.min(minX, rx);

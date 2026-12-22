@@ -564,9 +564,10 @@ final class MapObjectLayer {
     */
    static float[] project(Projector projector, List<double[]> points, double y, boolean water) {
       float[] out = new float[points.size() * 2];
+      double[] heights = lineHeights(points, y, water);
       for (int i = 0; i < points.size(); i++) {
          double[] p = points.get(i);
-         float[] s = projector.project(p[0], groundY(p[0], p[1], y, water), p[1]);
+         float[] s = projector.project(p[0], heights[i], p[1]);
          if (s == null) {
             return null;
          }
@@ -574,6 +575,62 @@ final class MapObjectLayer {
          out[i * 2 + 1] = s[1];
       }
       return out;
+   }
+
+   /** How far around a point the ground is looked for, and how far along the line heights are evened out (blocks). */
+   private static final double GROUND_REACH = 6.0;
+   private static final double SMOOTH_REACH = 24.0;
+
+   /**
+    * Heights for the points of a line or outline. A point alone could land on a roof or a treetop next to one on the
+    * street: in a tilted view the line then zigzags. Each point takes the lowest ground within a few blocks (under
+    * houses and trees), then the heights are evened out along the line.
+    */
+   static double[] lineHeights(List<double[]> points, double fallback, boolean water) {
+      int n = points.size();
+      double[] ground = new double[n];
+      for (int i = 0; i < n; i++) {
+         double[] p = points.get(i);
+         ground[i] = lowGround(p[0], p[1], fallback, water);
+      }
+      if (n < 3) {
+         return ground;
+      }
+      // distance along the line to each point
+      double[] along = new double[n];
+      for (int i = 1; i < n; i++) {
+         double[] a = points.get(i - 1);
+         double[] b = points.get(i);
+         along[i] = along[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1]);
+      }
+      double[] out = new double[n];
+      int from = 0;
+      int to = 0;
+      double sum = 0.0;
+      for (int i = 0; i < n; i++) {
+         while (to < n && along[to] <= along[i] + SMOOTH_REACH) {
+            sum += ground[to++];
+         }
+         while (along[from] < along[i] - SMOOTH_REACH) {
+            sum -= ground[from++];
+         }
+         out[i] = sum / (to - from);
+      }
+      return out;
+   }
+
+   /** The lowest ground within a few blocks of (x, z): the street beside a house, the floor under a tree. */
+   static double lowGround(double x, double z, double fallback, boolean water) {
+      double low = Double.MAX_VALUE;
+      for (int k = 0; k < 5; k++) {
+         double dx = k == 1 ? GROUND_REACH : k == 2 ? -GROUND_REACH : 0.0;
+         double dz = k == 3 ? GROUND_REACH : k == 4 ? -GROUND_REACH : 0.0;
+         int h = dev.aell.voxymapaddon.client.objects.HeightCache.height(x + dx, z + dz);
+         if (h != Integer.MIN_VALUE) {
+            low = Math.min(low, h);
+         }
+      }
+      return low == Double.MAX_VALUE ? fallback : water ? Math.max(low, 63) : low;
    }
 
    /** Terrain height at (x, z): the water's surface over a lake or river; {@code fallback} until it is known. */

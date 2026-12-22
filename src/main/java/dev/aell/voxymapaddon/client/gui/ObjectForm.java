@@ -358,6 +358,12 @@ public final class ObjectForm implements MapForm {
             }
             ObjectForm.this.refreshPointButtons();
             ObjectForm.this.refreshUndo();
+            if (ObjectForm.this.nameBox != null) {
+               // ready for a name straight away, like a freshly opened form
+               ObjectForm.this.nameBox.moveCursorToEnd(false);
+               ObjectForm.this.nameBox.setHighlightPos(0);
+            }
+            ObjectForm.this.listener.focusName();
          }
       };
    }
@@ -1036,6 +1042,10 @@ public final class ObjectForm implements MapForm {
 
       /** The form's rows changed: lay it out again. */
       default void relayout() {
+      }
+
+      /** Typing should go to the name again (the shape editor had the keys). */
+      default void focusName() {
       }
    }
 }

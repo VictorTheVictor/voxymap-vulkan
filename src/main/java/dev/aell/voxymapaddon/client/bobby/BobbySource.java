@@ -52,8 +52,7 @@ public final class BobbySource {
 
     /**
      * Источник для 2D-карты: в одиночной игре — регионы самого сохранения (там все созданные чанки, в том числе
-     * сгенерированные заранее, где игрок не бывал), иначе кэш Bobby. Перенос в Voxy этим не пользуется: свой мир
-     * Voxy в одиночной игре получает сам.
+     * сгенерированные заранее, где игрок не бывал), иначе кэш Bobby.
      */
     public static BobbySource locateForMap(Path gameDir, WorldKey key) {
         if (System.getProperty("bobbymap.source") == null) {
@@ -63,6 +62,11 @@ public final class BobbySource {
             }
         }
         return locate(gameDir, key);
+    }
+
+    /** The region files of a single-player save's dimension. */
+    public static BobbySource ofSave(Path regionDir) {
+        return new BobbySource(List.of(regionDir), true);
     }
 
     public static BobbySource empty() {

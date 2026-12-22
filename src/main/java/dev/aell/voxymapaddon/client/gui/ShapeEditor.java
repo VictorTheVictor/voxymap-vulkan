@@ -292,25 +292,36 @@ final class ShapeEditor {
 
    /** Ground under the mouse, on the terrain there (a few rounds: guess a height, look it up, look again). */
    private double[] ground(double sx, double sy) {
-      double y = this.values.y;
+      // Within a stroke, start from the last point's height: the ground changes little between two samples, and a
+      // fresh guess each time would flip between a roof and the street beside it, which in a tilted view are far apart
+      // on the map and make the stroke jagged. The lowest ground nearby is used for the same reason.
+      double y = Double.isNaN(this.pickY) ? this.values.y : this.pickY;
       double[] at = this.map.ground(sx, sy, y);
-      for (int i = 0; i < 3 && at != null; i++) {
-         double h = MapObjectLayer.groundY(at[0], at[1], y, MapObjectLayer.water(this.values));
+      for (int i = 0; i < 4 && at != null; i++) {
+         double h = MapObjectLayer.lowGround(at[0], at[1], y, MapObjectLayer.water(this.values));
          if (Math.abs(h - y) < 1.0) {
             break;
          }
-         y = h;
+         // move part of the way, so an edge between two heights settles instead of bouncing
+         y += (h - y) * 0.6;
          double[] next = this.map.ground(sx, sy, y);
          if (next == null) {
             break;
          }
          at = next;
       }
+      if (at != null) {
+         this.pickY = y;
+      }
       return at;
    }
 
+   /** Height the last picked point was found at during this press (NaN: none yet). */
+   private double pickY = Double.NaN;
+
    /** @return true when the editor takes this press (and the drag that follows); false lets the map pan. */
    boolean press(double sx, double sy, int button, boolean shift, boolean ctrl) {
+      this.pickY = Double.NaN;
       this.mouseX = (int)sx;
       this.mouseY = (int)sy;
       if (button == 1 && sy >= BAR_Y - 2 && sy < BAR_Y + BAR_H + 2 && sx >= this.barX0 && sx < this.barX1) {
